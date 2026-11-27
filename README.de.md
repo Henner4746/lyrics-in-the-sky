@@ -14,7 +14,8 @@
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 **[Neueste Version herunterladen](https://github.com/Henner4746/lyrics-in-the-sky/releases/latest)** ·
-[Quellen](#quellen-alles-womit-die-mod-spricht) · [English version](README.md)
+[Webseite](https://henner4746.github.io/lyrics-in-the-sky/) · [Discord](https://discord.gg/SkXGJ983ez) · [Quellen](#quellen-alles-womit-die-mod-spricht) ·
+[English version](README.md)
 
 <img src="preview/preview.gif" width="720" alt="Gesungene Wörter schweben in der Dämmerung um den Spieler und bleiben stehen, während die Kamera sich dreht">
 
@@ -121,9 +122,9 @@ Ganzes Vorschauvideo: [preview/lyrics-in-the-sky-preview.mp4](preview/lyrics-in-
 
 1. Die neueste Version von [GitHub Releases](https://github.com/Henner4746/lyrics-in-the-sky/releases/latest) laden:
    die Jar mit `+mc26.3.jar` am Ende für Minecraft 26.3 oder `+mc26.2.jar` für 26.2. Sie zusammen mit Fabric API in
-   den `mods`-Ordner legen. Die Mod ist auch bei
-   [CurseForge](https://www.curseforge.com/minecraft/mc-mods/lyrics-in-the-sky) und Modrinth eingereicht; beide
-   prüfen sie noch.
+   den `mods`-Ordner legen. Die Mod gibt es auch auf
+   [CurseForge](https://www.curseforge.com/minecraft/mc-mods/lyrics-in-the-sky); Modrinth prüft sie noch.
+   Fragen, Fehler oder Ideen: komm in den [Discord](https://discord.gg/SkXGJ983ez).
 2. Spiel starten, Musik starten, Welt betreten.
 3. Die Songtexte kommen von lrclib.net, das ist von Anfang an an. Beim ersten Mal sagt ein Hinweis im Chat,
    was gesendet wird, und bietet das Ausschalten an.
