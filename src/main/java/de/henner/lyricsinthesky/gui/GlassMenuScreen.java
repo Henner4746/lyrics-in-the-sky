@@ -245,6 +245,8 @@ public final class GlassMenuScreen extends Screen {
                         Map.of("sans", "Modern", "script", "Handschrift", "minecraft", "Minecraft"), c -> c.font, (c, v) -> c.font = v),
                 new Slider("Größe", "Wie groß die Schrift ist", 0.3, 3.0, 0.05, c -> c.scale, (c, v) -> c.scale = (float) v,
                         GlassMenuScreen::percent),
+                new Slider("Wortabstand", "Wie weit die Wörter auseinander stehen", 0.5, 3.0, 0.05, c -> c.wordSpacing,
+                        (c, v) -> c.wordSpacing = (float) v, GlassMenuScreen::percent),
                 new Slider("Deckkraft", "Wie durchsichtig die Schrift ist", 0.1, 1.0, 0.05, c -> c.opacity,
                         (c, v) -> c.opacity = (float) v, GlassMenuScreen::percent),
                 new Toggle("Großbuchstaben", "Songtexte, Titel und Künstler in GROSS", c -> c.uppercase, (c, on) -> c.uppercase = on),

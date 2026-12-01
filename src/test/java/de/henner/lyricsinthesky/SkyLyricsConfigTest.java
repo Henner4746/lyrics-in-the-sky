@@ -36,6 +36,24 @@ class SkyLyricsConfigTest {
     }
 
     @Test
+    void wordSpacingStaysInRangeAndPresetsSetItBack(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("lyricsinthesky.json");
+        // Settings from before the option: as designed.
+        Files.writeString(file, "{\"scale\": 1.4}", StandardCharsets.UTF_8);
+        assertEquals(1f, SkyLyricsConfig.load(file).wordSpacing);
+        Files.writeString(file, "{\"wordSpacing\": 9}", StandardCharsets.UTF_8);
+        assertEquals(3f, SkyLyricsConfig.load(file).wordSpacing);
+        Files.writeString(file, "{\"wordSpacing\": 0.1}", StandardCharsets.UTF_8);
+        assertEquals(0.5f, SkyLyricsConfig.load(file).wordSpacing);
+        Files.writeString(file, "{\"wordSpacing\": 2.2}", StandardCharsets.UTF_8);
+        SkyLyricsConfig config = SkyLyricsConfig.load(file);
+        assertEquals(2.2f, config.wordSpacing, 1e-6f);
+        // A preset sets the whole look, the spacing too.
+        config.applyPreset("party");
+        assertEquals(1f, config.wordSpacing);
+    }
+
+    @Test
     void lookValuesAreKeptInRange(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("lyricsinthesky.json");
         Files.writeString(file, "{\"theme\": \"chrome\", \"hudScale\": 9, \"hudOpacity\": -1, \"hudRoundness\": 0.4, "

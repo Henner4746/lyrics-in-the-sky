@@ -84,12 +84,19 @@ final class SkyLine {
     private static final float MAX_ROW_PX = 150f;
     private static final float ROW_GAP_PX = 15f;
     private static final float WORD_GAP_PX = 4.5f;
+    /**
+     * The player's "Wortabstand": 1 as designed, up to 3 times as far apart. Set once per frame from the config, read
+     * when a line is laid out; the elegant, natural and gliding looks read it too.
+     */
+    static volatile float wordSpacing = 1f;
     private static final float EMPHASIS_SCALE = 1.38f;
     private static final long SPARKLE_LIFE_MS = 850;
     private static final String SPARKLE = "✦";
     /** Wobble on the beat at full strength: growth and tilt in degrees. */
     private static final float KICK_SCALE = 0.05f;
     private static final float KICK_TILT_DEG = 1.6f;
+    /** The lowest point of a line in the sky keeps at least this many degrees above the ground in its direction. */
+    static final float HORIZON_MARGIN_DEG = 2.5f;
 
     private static final class Word {
         final FormattedCharSequence text;
@@ -143,7 +150,7 @@ final class SkyLine {
     }
 
     final String key;
-    private final Placements.Placement placement;
+    private Placements.Placement placement;
     private final Look look;
     private final Palette palette;
     private final Entry entry;
@@ -159,6 +166,10 @@ final class SkyLine {
     private long exitStartNanos = -1;
     private long frozenSongPositionMs;
     private long nextShimmerNanos;
+    /** Degrees above the horizon the ground reaches in the line's direction, measured when it appeared. */
+    private float groundDeg;
+    /** The elevation the line was drawn at last, after lifting it clear of the ground. */
+    private float drawnElevation = Float.NaN;
 
     private SkyLine(String key, Placements.Placement placement, Look look, Palette palette, long seed, boolean wallClock,
             List<Word> words, boolean staggerRows) {
@@ -188,7 +199,7 @@ final class SkyLine {
             Component component = Component.literal(parts[i]).withStyle(emphasis ? bold : regular);
             float scale = emphasis ? EMPHASIS_SCALE : 1f;
             float wordWidth = font.width(component);
-            float advance = wordWidth * scale + WORD_GAP_PX;
+            float advance = wordWidth * scale + wordGap();
             if (rowWidth > 0 && rowWidth + advance > MAX_ROW_PX) {
                 row++;
                 rowWidth = 0f;
@@ -259,11 +270,11 @@ final class SkyLine {
         int rows = words.isEmpty() ? 0 : words.get(words.size() - 1).row + 1;
         float[] rowWidths = new float[rows];
         for (Word word : words) {
-            rowWidths[word.row] += word.width * word.scale + WORD_GAP_PX;
+            rowWidths[word.row] += word.width * word.scale + wordGap();
         }
         float widest = 0f;
         for (int r = 0; r < rows; r++) {
-            rowWidths[r] -= WORD_GAP_PX;
+            rowWidths[r] -= wordGap();
             widest = Math.max(widest, rowWidths[r]);
         }
         float minX = Float.MAX_VALUE;
@@ -288,7 +299,7 @@ final class SkyLine {
             word.y = rowY + (float) Math.tan(tilt) * (centerX - rowCenter) - curve * (1f - along * along);
             float slope = (float) Math.tan(tilt) + curve * 2f * along / half;
             word.rotation = (float) Math.toDegrees(Math.atan(slope));
-            cursor[r] += scaledWidth + WORD_GAP_PX;
+            cursor[r] += scaledWidth + wordGap();
             minX = Math.min(minX, centerX - scaledWidth / 2f);
             maxX = Math.max(maxX, centerX + scaledWidth / 2f);
         }
@@ -300,6 +311,11 @@ final class SkyLine {
         return words.isEmpty() ? 0f : maxX - minX;
     }
 
+    /** Space between two words, in font pixels, as far as the player set it. */
+    static float wordGap() {
+        return WORD_GAP_PX * wordSpacing;
+    }
+
     void startExit(long nowNanos, long songPositionMs) {
         if (exitStartNanos < 0) {
             exitStartNanos = nowNanos;
@@ -309,6 +325,25 @@ final class SkyLine {
 
     boolean isExiting() {
         return exitStartNanos >= 0;
+    }
+
+    /** The laid-out line's width in font pixels. */
+    float widthPx() {
+        return width;
+    }
+
+    /**
+     * Where the line goes, chosen once it is laid out, and how many degrees above the horizon the ground reaches in that
+     * direction; the line keeps above it.
+     */
+    void place(Placements.Placement placement, float groundDeg) {
+        this.placement = placement;
+        this.groundDeg = groundDeg;
+    }
+
+    /** The elevation the line was drawn at last, NaN before it was drawn. */
+    float drawnElevation() {
+        return drawnElevation;
     }
 
     boolean isFinished(long nowNanos) {
@@ -332,7 +367,10 @@ final class SkyLine {
         float orbit = (Easing.hash(seed, 13) < 0.5f ? -1f : 1f) * look.orbitDegS() * life / 1000f;
         // On the beat the line kicks around its middle; the title card and a line on its way out stay calm.
         Beat.Kick kick = wallClock || exitStartNanos >= 0 ? Beat.Kick.NONE : frame.kick();
-        Matrix4f base = bannerBasis(placement.yaw() + frame.alongShift(placement) + orbit, placement.elevation(), look.distance())
+        float halfHeight = frame.font().lineHeight / 2f;
+        drawnElevation = elevation(halfHeight, blocksPerPixel);
+        Matrix4f base = bannerBasis(placement.yaw() + frame.alongShift(placement) + orbit, drawnElevation,
+                look.distance())
                 .rotateZ((float) Math.toRadians(placement.roll() + KICK_TILT_DEG * kick.tilt()))
                 .translate(0f, (bob - drift) * atDistance, 0f)
                 .scale(blocksPerPixel * (1f + KICK_SCALE * kick.strength()));
@@ -343,7 +381,6 @@ final class SkyLine {
         int glowColor = ARGB.srgbLerp(frame.nightness(), GlyphEffects.DAY_HALO, palette.nightGlow);
         // A firmer dark halo by day keeps light text readable against a bright sky.
         float glowAlpha = 0.21f - 0.08f * frame.nightness();
-        float halfHeight = frame.font().lineHeight / 2f;
         int glyphIndex = 0;
         List<TextRenderable> glyphs = new ArrayList<>();
 
@@ -403,6 +440,26 @@ final class SkyLine {
         renderSparkles(frame, base, exitU, out);
     }
 
+    /**
+     * The elevation the line is drawn at. In the sky it stands behind everything, so rows reaching below the horizon,
+     * or below the hills in its direction, vanished into the ground: a line of three rows set 12° up reached 2° below
+     * the horizon. It is lifted until its lowest point, words pulsing and tilted as far as they go, keeps clear.
+     */
+    private float elevation(float halfHeight, float blocksPerPixel) {
+        if (look.overlay()) {
+            return placement.elevation();
+        }
+        float lowestPx = 0f;
+        for (Word word : words) {
+            lowestPx = Math.max(lowestPx, word.y + halfHeight * word.scale * 1.14f);
+        }
+        lowestPx += 1.2f;  // floating and bobbing
+        double tilt = Math.toRadians(Math.abs(placement.roll()) + KICK_TILT_DEG);
+        float drop = (float) (width / 2f * Math.sin(tilt) + lowestPx * Math.cos(tilt)) * blocksPerPixel
+                * (1f + KICK_SCALE);
+        return GroundClearance.clear(placement.elevation(), groundDeg, drop, look.distance(), HORIZON_MARGIN_DEG);
+    }
+
     private void entryAnim(float u, int index) {
         switch (entry) {
             case FADE_UP -> {
@@ -441,16 +498,18 @@ final class SkyLine {
                 exitAnim.set(0f, 0f, 0f, 1f, 1f - v, v * 2f);
             }
             case SCATTER -> {
+                // Outwards and up rather than down: letters flying far down went into the ground.
                 double angle = Easing.hash(seed, index) * Math.PI * 2;
                 float distance = 20f * Easing.outCubic(u);
-                exitAnim.set((float) Math.cos(angle) * distance, (float) Math.sin(angle) * distance,
+                exitAnim.set((float) Math.cos(angle) * distance, (float) Math.min(Math.sin(angle), 0.3) * distance,
                         (Easing.hash(seed, index + 999) - 0.5f) * 140f * u, 1f, 1f - u, u * 1.5f);
             }
             case SHATTER -> {
+                // The pieces fall a little and fade on the way; falling 34 px (about 14°) they went into the ground.
                 float delay = Easing.hash(seed, index) * 0.3f;
                 float v = Easing.clamp01((u - delay) / 0.7f);
-                exitAnim.set((Easing.hash(seed, index + 7) - 0.5f) * 10f * v, v * v * 34f,
-                        (Easing.hash(seed, index + 13) - 0.5f) * 220f * v, 1f - 0.4f * v, 1f - v, 0f);
+                exitAnim.set((Easing.hash(seed, index + 7) - 0.5f) * 10f * v, v * v * 12f,
+                        (Easing.hash(seed, index + 13) - 0.5f) * 220f * v, 1f - 0.4f * v, (1f - v) * (1f - v), 0f);
             }
         }
     }

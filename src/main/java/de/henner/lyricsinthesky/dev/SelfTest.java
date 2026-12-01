@@ -11,6 +11,7 @@ import de.henner.lyricsinthesky.gui.LanguageScreen;
 import de.henner.lyricsinthesky.render.CustomSky;
 import de.henner.lyricsinthesky.render.NowPlayingHud;
 import de.henner.lyricsinthesky.render.Perf;
+import de.henner.lyricsinthesky.render.SkyLyricsRenderer;
 import de.henner.lyricsinthesky.lyrics.Explicit;
 import de.henner.lyricsinthesky.lyrics.LrclibClient;
 import de.henner.lyricsinthesky.lyrics.Lyrics;
@@ -111,8 +112,10 @@ public final class SelfTest {
     /** Then every painted sky in the world, with the demo singing in front of it; night skies at midnight. */
     private static final double SKY_FROM = OPTIONS_FROM + 45.0;
     private static final double SKY_SLOT = 3.5;
+    /** Then a wall like a hill ahead, in the playful style: the lines keep above it; then the words further apart. */
+    private static final double GROUND_FROM = SKY_FROM + (SkyLyricsConfig.SKIES.size() - 1) * SKY_SLOT + 0.5;
     /** The end of the fixed steps; the songs of {@link #SONG_LIST}, if any, come after it, then the game quits. */
-    private static final double QUIT_AT = SKY_FROM + (SkyLyricsConfig.SKIES.size() - 1) * SKY_SLOT + 1.0;
+    private static final double QUIT_AT = GROUND_FROM + 8.0;
     private static final String SONG_LIST = "selftest-songs.tsv";
     private static final double SONG_SECONDS = 6.0;
     private static final double SONG_CHECK_AFTER = 5.0;
@@ -231,6 +234,7 @@ public final class SelfTest {
             glassMenuSteps(minecraft, controller);
             optionSteps(minecraft, controller);
             skySteps(minecraft, controller);
+            groundSteps(minecraft, controller);
             wordTimeSteps(controller);
             songSteps(minecraft, controller);
         }
@@ -626,6 +630,50 @@ public final class SelfTest {
         }
         if (atSecond(SKY_FROM + skies.size() * SKY_SLOT)) {
             config.sky = "off";
+            controller.stopDemo();
+        }
+    }
+
+    /**
+     * Lines in the sky stand behind everything, so they went "into the ground" where a hill stood in their way. Looking
+     * straight south, a stone wall 24 to 30 blocks ahead, 80 wide and 9 above the feet, plays the hill, in the playful
+     * style at a larger size; the lines have to be drawn above it and still within the view. Then the same with the
+     * words further apart.
+     */
+    private static void groundSteps(Minecraft minecraft, LyricsController controller) {
+        SkyLyricsConfig config = controller.config();
+        if (atSecond(GROUND_FROM)) {
+            clearScreen(minecraft);
+            config.mode = "sky";
+            config.style = "classic";
+            config.sky = "off";
+            config.scale = 1.3f;
+            config.skyBehindTerrain = true;
+            minecraft.player.connection.sendCommand("time set noon");
+            minecraft.player.connection.sendCommand("tp @s ~ ~ ~ 0 0");
+            minecraft.player.connection.sendCommand("fill ~-40 ~-3 ~24 ~40 ~8 ~30 minecraft:stone");
+            controller.startDemo();
+        }
+        if (atSecond(GROUND_FROM + 3.4)) {
+            float wall = (float) Math.toDegrees(Math.atan2(9 - 1.62, 24));
+            float ground = SkyLyricsRenderer.INSTANCE.newestGroundDeg();
+            float drawn = SkyLyricsRenderer.INSTANCE.newestLineElevation();
+            LOGGER.info("SELFTEST ground: wall about {}°, measured {}°, newest line drawn at {}°: {}",
+                    String.format("%.1f", wall), String.format("%.1f", ground), String.format("%.1f", drawn),
+                    ground >= wall - 3f && drawn > ground && drawn < 40f ? "ok" : "NOT clear and in view");
+            shoot(minecraft, "ground classic behind a wall");
+        }
+        if (atSecond(GROUND_FROM + 3.5)) {
+            config.wordSpacing = 2.2f;
+        }
+        if (atSecond(GROUND_FROM + 7.0)) {
+            shoot(minecraft, "spacing 2.2");
+        }
+        if (atSecond(GROUND_FROM + 7.1)) {
+            minecraft.player.connection.sendCommand("fill ~-40 ~-3 ~24 ~40 ~8 ~30 minecraft:air");
+            config.wordSpacing = 1f;
+            config.scale = 1f;
+            config.style = "elegant";
             controller.stopDemo();
         }
     }

@@ -239,6 +239,8 @@ public final class SkyLyricsConfig {
     public float elevationDeg = DEFAULT_ELEVATION;
     /** Size multiplier for the text. */
     public float scale = 1f;
+    /** How far apart the words of a line stand: 1 as designed, 0.5 closer, up to 3 times as far. */
+    public float wordSpacing = 1f;
     /** 0 = invisible, 1 = fully opaque. */
     public float opacity = 0.82f;
     /** One of {@link #PALETTES}. */
@@ -426,6 +428,7 @@ public final class SkyLyricsConfig {
         offsetMs = Math.max(-10_000, Math.min(10_000, offsetMs));
         elevationDeg = Math.max(10f, Math.min(70f, elevationDeg));
         scale = Math.max(0.3f, Math.min(3f, scale));
+        wordSpacing = Math.max(0.5f, Math.min(3f, wordSpacing));
         opacity = Math.max(0.1f, Math.min(1f, opacity));
         // Test builds of 1.2.0 called the default style and palette "video".
         if ("video".equals(palette)) {
@@ -563,6 +566,7 @@ public final class SkyLyricsConfig {
         font = defaults.font;
         opacity = defaults.opacity;
         scale = defaults.scale;
+        wordSpacing = defaults.wordSpacing;
         elevationDeg = defaults.elevationDeg;
         skyBehindTerrain = defaults.skyBehindTerrain;
         beatBounce = defaults.beatBounce;

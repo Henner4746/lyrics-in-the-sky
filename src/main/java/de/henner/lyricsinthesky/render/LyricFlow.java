@@ -243,17 +243,17 @@ final class LyricFlow {
     private void wrap(List<Word> words, boolean titleRows) {
         float total = 0f;
         for (Word word : words) {
-            total += word.width * word.scale + WORD_GAP_PX;
+            total += word.width * word.scale + (WORD_GAP_PX * SkyLine.wordSpacing);
         }
         int rows = Math.max(1, rowsNeeded(words, maxRowPx));
         // Aim for equal rows, but never wider than the limit.
-        float target = Math.min(maxRowPx, total / rows + WORD_GAP_PX);
+        float target = Math.min(maxRowPx, total / rows + (WORD_GAP_PX * SkyLine.wordSpacing));
         int row = 0;
         float rowWidth = 0f;
         float lastScale = words.isEmpty() ? 1f : words.get(0).scale;
         for (int i = 0; i < words.size(); i++) {
             Word word = words.get(i);
-            float advance = word.width * word.scale + WORD_GAP_PX;
+            float advance = word.width * word.scale + (WORD_GAP_PX * SkyLine.wordSpacing);
             boolean scaleChange = titleRows && word.scale != lastScale;
             boolean full = titleRows
                     ? rowWidth + advance > maxRowPx * TITLE_ROOM
@@ -272,7 +272,7 @@ final class LyricFlow {
         int rows = words.isEmpty() ? 0 : 1;
         float rowWidth = 0f;
         for (Word word : words) {
-            float advance = word.width * word.scale + WORD_GAP_PX;
+            float advance = word.width * word.scale + (WORD_GAP_PX * SkyLine.wordSpacing);
             if (rowWidth > 0 && rowWidth + advance > maxRow) {
                 rows++;
                 rowWidth = 0f;
@@ -288,13 +288,13 @@ final class LyricFlow {
         float[] rowWidth = new float[rows];
         float[] rowHeight = new float[rows];
         for (Word word : words) {
-            rowWidth[word.row] += word.width * word.scale + WORD_GAP_PX;
+            rowWidth[word.row] += word.width * word.scale + (WORD_GAP_PX * SkyLine.wordSpacing);
             rowHeight[word.row] = Math.max(rowHeight[word.row], lineHeight * word.scale);
         }
         float width = 0f;
         float height = 0f;
         for (int r = 0; r < rows; r++) {
-            rowWidth[r] -= WORD_GAP_PX;
+            rowWidth[r] -= (WORD_GAP_PX * SkyLine.wordSpacing);
             width = Math.max(width, rowWidth[r]);
             height += rowHeight[r] + (r > 0 ? ROW_SPACING_PX : 0f);
         }
@@ -312,7 +312,7 @@ final class LyricFlow {
             float scaled = word.width * word.scale;
             word.x = cursor[word.row] + scaled / 2f;
             word.y = rowCenter[word.row];
-            cursor[word.row] += scaled + WORD_GAP_PX;
+            cursor[word.row] += scaled + (WORD_GAP_PX * SkyLine.wordSpacing);
         }
         return new float[] {width, height};
     }

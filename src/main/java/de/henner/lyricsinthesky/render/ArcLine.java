@@ -58,7 +58,7 @@ final class ArcLine {
     }
 
     final String key;
-    private final Placements.Placement placement;
+    private Placements.Placement placement;
     private final SkyLine.Look look;
     private final Palette palette;
     private final float twist;
@@ -71,6 +71,8 @@ final class ArcLine {
     private final List<TextRenderable> glyphs = new ArrayList<>();
     private long exitStartNanos = -1;
     private long frozenSongMs;
+    /** Degrees above the horizon the ground reaches in the line's direction, measured when it appeared. */
+    private float groundDeg;
 
     private ArcLine(String key, Placements.Placement placement, SkyLine.Look look, Palette palette, long seed,
             List<Piece> pieces, float lineHeight, float horizonMargin) {
@@ -128,7 +130,7 @@ final class ArcLine {
                 cursor = 0f;
             }
             row.add(piece);
-            cursor += width + GROUP_GAP_PX;
+            cursor += width + (GROUP_GAP_PX * SkyLine.wordSpacing);
         }
         if (!row.isEmpty()) {
             rows.add(row);
@@ -146,9 +148,9 @@ final class ArcLine {
                 piece.x = x;
                 // Bottom-aligned: small words sit on the same line as the big ones.
                 piece.y = top + rowHeight - lineHeight * piece.scale + piece.jitterY;
-                x += piece.width * piece.scale + GROUP_GAP_PX;
+                x += piece.width * piece.scale + (GROUP_GAP_PX * SkyLine.wordSpacing);
                 minX = Math.min(minX, piece.x);
-                maxX = Math.max(maxX, x - GROUP_GAP_PX);
+                maxX = Math.max(maxX, x - (GROUP_GAP_PX * SkyLine.wordSpacing));
             }
             top += rowHeight + ROW_SPACING_PX;
         }
@@ -171,6 +173,20 @@ final class ArcLine {
         return exitStartNanos >= 0;
     }
 
+    /** The laid-out line's width in font pixels. */
+    float widthPx() {
+        return halfWidth * 2f;
+    }
+
+    /**
+     * Where the line goes, chosen once it is laid out, and how many degrees above the horizon the ground reaches in that
+     * direction; the line keeps above it.
+     */
+    void place(Placements.Placement placement, float groundDeg) {
+        this.placement = placement;
+        this.groundDeg = groundDeg;
+    }
+
     boolean isFinished(long nowNanos) {
         return exitStartNanos >= 0 && (nowNanos - exitStartNanos) / 1_000_000L > EXIT_MS;
     }
@@ -184,15 +200,15 @@ final class ArcLine {
         // A touch lighter at night, so the rose still reads against a dark sky.
         int top = ARGB.srgbLerp(0.22f * frame.nightness(), palette.text, 0xFFFFFF);
         int bottom = ARGB.srgbLerp(0.22f * frame.nightness(), palette.textBottom, 0xFFFFFF);
-        // The line stands behind everything, so a row dipping below the horizon would vanish behind the ground.
-        // Its lowest point: the rotated half extents, a little more for the nearer, bigger end of the turned line.
+        // The line stands behind everything, so a row dipping below the horizon, or below the hills in its direction,
+        // would vanish behind the ground. Its lowest point: the rotated half extents, a little more for the nearer,
+        // bigger end of the turned line.
         double tilt = Math.toRadians(Math.abs(slope + placement.roll()));
         float drop = (float) (halfWidth * Math.sin(tilt) + halfHeight * Math.cos(tilt)) * blocksPerPixel * 1.15f;
-        float lowest = (float) Math.toDegrees(Math.atan2(drop, look.distance())) + horizonMargin;
+        float elevation = GroundClearance.clear(placement.elevation(), groundDeg, drop, look.distance(), horizonMargin);
         // On the beat: the line being sung swells, lifts and tilts a little around its middle; one fading out stays calm.
         Beat.Kick kick = exitStartNanos < 0 ? frame.kick() : Beat.Kick.NONE;
-        Matrix4f base = SkyLine.bannerBasis(placement.yaw() + frame.alongShift(placement),
-                        Math.max(placement.elevation(), lowest), look.distance())
+        Matrix4f base = SkyLine.bannerBasis(placement.yaw() + frame.alongShift(placement), elevation, look.distance())
                 .rotateY((float) Math.toRadians(twist))
                 .rotateZ((float) Math.toRadians(slope + placement.roll() + KICK_TILT_DEG * kick.tilt()))
                 .scale(blocksPerPixel * (1f + KICK_SCALE * kick.strength()))

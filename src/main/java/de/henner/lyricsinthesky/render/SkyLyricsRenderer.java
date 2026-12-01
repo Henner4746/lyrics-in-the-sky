@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
@@ -82,6 +83,15 @@ public final class SkyLyricsRenderer {
     private long lineCounter;
     private float anchorYaw = Float.NaN;
     private float viewElevation;
+    /** Where the eyes are this frame; new lines in the sky measure the ground from here. */
+    private double eyeX;
+    private double eyeY;
+    private double eyeZ;
+    /** The newest line in the sky and the ground measured for it, for the self test. */
+    private SkyLine newestLine;
+    private float newestGroundDeg;
+    /** The ground measured where {@link #clearPlacement} last put a line. */
+    private float placedGroundDeg;
     private float fixedYaw = Float.NaN;
     private long lastFrameNanos;
     /** The clock the lyrics animate by: the wall clock, run faster or slower by the player's "Animationstempo". */
@@ -248,7 +258,11 @@ public final class SkyLyricsRenderer {
         lastFrameNanos = real;
         long now = animationNanos;
         GlyphEffects.configure(config);
+        SkyLine.wordSpacing = config.wordSpacing;
         var camera = minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        eyeX = camera.pos.x;
+        eyeY = camera.pos.y;
+        eyeZ = camera.pos.z;
         updateAnchor(camera.yRot, dt, config.followView);
         // "Turn along": a stiff spring after the view, so the lyrics keep up with turns without jerking.
         if (config.followAlong) {
@@ -375,8 +389,16 @@ public final class SkyLyricsRenderer {
                         Placements.Placement placement = around
                                 ? placements.nextAround(anchorYaw, viewElevation)
                                 : placements.next(anchorYaw + config.sideOffsetDeg, config.elevationDeg);
-                        lines.put(key, SkyLine.lyric(key, line.text(), lyrics.wordTimes(index, timeline.durationMs()),
-                                placement, look, palette, nextSeed(), minecraft.font, regular, bold));
+                        SkyLine created = SkyLine.lyric(key, line.text(), lyrics.wordTimes(index,
+                                timeline.durationMs()), placement, look, palette, nextSeed(), minecraft.font, regular, bold);
+                        if (!around) {
+                            created.place(clearPlacement(minecraft, config, placement, created.widthPx(),
+                                    () -> placements.next(anchorYaw + config.sideOffsetDeg, config.elevationDeg)),
+                                    placedGroundDeg);
+                            newestGroundDeg = placedGroundDeg;
+                            newestLine = created;
+                        }
+                        lines.put(key, created);
                     }
                 }
             }
@@ -394,8 +416,12 @@ public final class SkyLyricsRenderer {
                 Placements.Placement placement = around
                         ? placements.titleAround(anchorYaw, viewElevation)
                         : placements.title(anchorYaw + config.sideOffsetDeg, config.elevationDeg);
-                lines.put(titleKey, SkyLine.title(titleKey, timeline.title(), subtitle(timeline), placement, look,
-                        palette, nextSeed(), minecraft.font, regular, bold));
+                SkyLine created = SkyLine.title(titleKey, timeline.title(), subtitle(timeline), placement, look,
+                        palette, nextSeed(), minecraft.font, regular, bold);
+                if (!around) {
+                    created.place(placement, groundDeg(minecraft, config, placement, created.widthPx()));
+                }
+                lines.put(titleKey, created);
             }
         }
     }
@@ -466,10 +492,61 @@ public final class SkyLyricsRenderer {
             Placements.Placement placement = natural
                     ? placements.nextHorizon(anchorYaw + config.sideOffsetDeg, Math.max(3f, config.elevationDeg - NATURAL_HEIGHT_DROP))
                     : placements.nextLow(anchorYaw + config.sideOffsetDeg, config.elevationDeg);
-            arcs.put(key, ArcLine.create(key, line.text(), lyrics.wordTimes(index, timeline.durationMs()), placement,
+            ArcLine created = ArcLine.create(key, line.text(), lyrics.wordTimes(index, timeline.durationMs()), placement,
                     SkyLine.SKY, Palette.pick(config, trackKey, false), nextSeed(), minecraft.font,
-                    boldStyle(config.font, false), natural ? ArcLine.LOW_HORIZON_MARGIN_DEG : ArcLine.HORIZON_MARGIN_DEG));
+                    boldStyle(config.font, false), natural ? ArcLine.LOW_HORIZON_MARGIN_DEG : ArcLine.HORIZON_MARGIN_DEG);
+            float base = natural ? Math.max(3f, config.elevationDeg - NATURAL_HEIGHT_DROP) : config.elevationDeg;
+            created.place(clearPlacement(minecraft, config, placement, created.widthPx(), () -> natural
+                    ? placements.nextHorizon(anchorYaw + config.sideOffsetDeg, base)
+                    : placements.nextLow(anchorYaw + config.sideOffsetDeg, config.elevationDeg)), placedGroundDeg);
+            arcs.put(key, created);
         }
+    }
+
+    /** For the self test: the ground measured for the newest lyric line in the sky, in degrees. */
+    public float newestGroundDeg() {
+        return newestGroundDeg;
+    }
+
+    /** For the self test: the elevation the newest lyric line in the sky was drawn at, NaN if none. */
+    public float newestLineElevation() {
+        SkyLine line = newestLine;
+        return line == null ? Float.NaN : line.drawnElevation();
+    }
+
+    /**
+     * Where a new line in the sky goes: its own place, or, where a hill, a forest or a house stands in that direction,
+     * whichever of a few other places beside the view has the least ground in front of it, so it does not have to be
+     * lifted out of sight. Leaves the ground measured there in {@link #placedGroundDeg}.
+     */
+    private Placements.Placement clearPlacement(Minecraft minecraft, SkyLyricsConfig config, Placements.Placement first,
+            float widthPx, Supplier<Placements.Placement> another) {
+        Placements.Placement best = first;
+        float bestGround = groundDeg(minecraft, config, first, widthPx);
+        for (int i = 0; i < GroundClearance.OTHER_PLACES && bestGround > GroundClearance.LOW_GROUND_DEG; i++) {
+            Placements.Placement candidate = another.get();
+            float ground = groundDeg(minecraft, config, candidate, widthPx);
+            if (ground < bestGround) {
+                best = candidate;
+                bestGround = ground;
+            }
+        }
+        placedGroundDeg = bestGround;
+        return best;
+    }
+
+    /**
+     * How high the ground reaches where a new line in the sky goes, so the line keeps above it instead of vanishing
+     * behind a hill, a forest or a house; 0 when the lyrics are drawn in front of everything anyway.
+     */
+    private float groundDeg(Minecraft minecraft, SkyLyricsConfig config, Placements.Placement placement, float widthPx) {
+        if (!config.skyBehindTerrain || minecraft.level == null) {
+            return 0f;
+        }
+        float widthBlocks = Math.min(widthPx * BLOCKS_PER_PIXEL_AT_100, MAX_WIDTH_AT_100) * config.scale;
+        float halfWidthDeg = (float) Math.toDegrees(Math.atan2(widthBlocks / 2f, 100f));
+        return GroundClearance.groundDeg(GroundClearance.of(minecraft.level), eyeX, eyeY, eyeZ, placement.yaw(),
+                halfWidthDeg);
     }
 
     /** The video look around the player: one set of floating words per song. */

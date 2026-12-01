@@ -489,6 +489,10 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                             .then(ClientCommands.argument("value", FloatArgumentType.floatArg(0.3f, 3f))
                                     .executes(context -> set(context, c -> c.scale = FloatArgumentType.getFloat(context, "value"),
                                             Lang.f("Größe %s", "Size %s", FloatArgumentType.getFloat(context, "value"))))))
+                    .then(ClientCommands.literal("spacing")
+                            .then(ClientCommands.argument("value", FloatArgumentType.floatArg(0.5f, 3f))
+                                    .executes(context -> set(context, c -> c.wordSpacing = FloatArgumentType.getFloat(context, "value"),
+                                            Lang.f("Wortabstand %s", "Word spacing %s", FloatArgumentType.getFloat(context, "value"))))))
                     .then(ClientCommands.literal("height")
                             .then(ClientCommands.argument("degrees", FloatArgumentType.floatArg(10f, 70f))
                                     .executes(context -> set(context, c -> c.elevationDeg = FloatArgumentType.getFloat(context, "degrees"),

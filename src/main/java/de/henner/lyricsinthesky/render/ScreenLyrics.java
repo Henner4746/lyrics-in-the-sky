@@ -212,7 +212,7 @@ public final class ScreenLyrics implements HudElement {
     /** The rows a line breaks into on the screen: as many words each as fit 86 % of its width. */
     private static List<int[]> wrap(Look look, String[] words, int maxWidth) {
         List<int[]> rows = new ArrayList<>();
-        int space = look.width(" ");
+        int space = space(look);
         int start = 0;
         int width = 0;
         for (int i = 0; i < words.length; i++) {
@@ -259,7 +259,7 @@ public final class ScreenLyrics implements HudElement {
     private static int drawCentered(GuiGraphicsExtractor graphics, Look look, String[] words, float[] fill, int current,
             float accentCurrent, int y, float fresh, float dim) {
         List<int[]> rows = wrap(look, words, maxWidth());
-        int space = look.width(" ");
+        int space = space(look);
         int lineHeight = look.lineHeight();
         float alpha = look.alpha() * dim * fresh;
         int rise = Math.round((1f - fresh) * 6f);
@@ -309,6 +309,11 @@ public final class ScreenLyrics implements HudElement {
             graphics.pose().popMatrix();
         }
         return rows.size() * lineHeight;
+    }
+
+    /** Space between two words, as far as the player set "Wortabstand". */
+    private static int space(Look look) {
+        return Math.round(look.width(" ") * look.config().wordSpacing);
     }
 
     private static int rowWidth(Look look, String[] words, int[] row, int space) {
@@ -399,7 +404,7 @@ public final class ScreenLyrics implements HudElement {
     private static int drawLeft(GuiGraphicsExtractor graphics, Look look, String[] words, int current, int x, int y,
             float dim, int maxWidth) {
         List<int[]> rows = wrap(look, words, maxWidth);
-        int space = look.width(" ");
+        int space = space(look);
         int lineHeight = look.lineHeight();
         float alpha = look.alpha() * dim;
         for (int r = 0; r < rows.size(); r++) {
@@ -423,7 +428,7 @@ public final class ScreenLyrics implements HudElement {
     /** Where each word of a centred, wrapped line sits on the screen: its left edge, row top and width, scaled. */
     private static float[][] places(GuiGraphicsExtractor graphics, Look look, String[] words, int y) {
         List<int[]> rows = wrap(look, words, maxWidth());
-        int space = look.width(" ");
+        int space = space(look);
         float[][] places = new float[words.length][];
         for (int r = 0; r < rows.size(); r++) {
             int[] row = rows.get(r);
@@ -558,7 +563,7 @@ public final class ScreenLyrics implements HudElement {
         for (int i = 0; i < words.length; i++) {
             sizes[i] = look.scale() * (0.85f + 0.55f * Easing.hash(lineIndex * 31L + 7, i));
         }
-        float gap = look.width(" ") * look.scale() * 1.6f;
+        float gap = look.width(" ") * look.scale() * 1.6f * look.config().wordSpacing;
         float maxWidth = maxWidth();
         List<int[]> rows = new ArrayList<>();
         int start = 0;
@@ -620,7 +625,7 @@ public final class ScreenLyrics implements HudElement {
         long position = timeline.positionMs();
         int first = Math.max(0, index - 1);
         int last = Math.min(lyrics.lines().size() - 1, Math.max(0, index) + 3);
-        int space = look.width(" ");
+        int space = space(look);
         int gap = look.width(" · ");
         float focusAt = -1;
         float tape = 0;
@@ -678,7 +683,7 @@ public final class ScreenLyrics implements HudElement {
         }
         int maxWidth = Math.round(graphics.guiWidth() * 0.45f);
         int pad = 5;
-        int space = look.width(" ");
+        int space = space(look);
         float bottom = switch (look.config().screenPosition) {
             case "top" -> 40 + look.lineHeight() * 9f;
             case "center" -> graphics.guiHeight() / 2f + look.lineHeight() * 4f;
