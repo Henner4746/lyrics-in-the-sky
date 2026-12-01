@@ -1,14 +1,32 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 – 2026-12-01
 
-- **Movable now-playing bar:** drag it with the mouse anywhere ("Leiste" button in the settings); it hangs from the
-  top or sits at the bottom above the hotbar, and snaps to the middle and to its usual height.
-- **Four looks for the bar:** *Pille* (as before), *Karaoke* (two lines in a box, every word fills up with color as it
-  is sung), *Schlicht* (just the words with a shadow) and *Nur Titel* (only the song). In the settings under
-  "Leiste", or `/skylyrics bar <pill|karaoke|plain|title>` and `/skylyrics barpos <top|bottom>`.
+The first full release since 1.2.2. It brings together everything from the 1.3.0 development builds listed below.
 
-## Development builds (branch `lyricsplus`, not on CurseForge)
+- **Three places for lyrics:** in the sky, around you, and new on the screen in eleven looks, from subtitles,
+  karaoke and a stage to a news ticker, a hopping ball and speech bubbles.
+- **16 painted skies** behind the lyrics – northern lights, a sea of stars, fireworks, a full moon and more – that
+  flare up on every sung word. Painted by the mod itself, without image files; not with a shader pack.
+- **Lyrics stay above the hills:** a line in the sky is lifted until its lowest word clears the hills, trees and
+  houses in its direction, and moves aside when a wall stands right in front. A word leaving no longer drops into
+  the ground.
+- **German or English:** the mod asks once which language it speaks; `/skylyrics language <auto|de|en>`.
+- **New settings menu** with every option on its own page and a live preview, in three looks with the same options;
+  22 presets, own colors with a color picker, rainbow, outline, shadow, capitals, animation speed and more.
+- **Word spacing:** new slider *Wortabstand* beside *Größe*, or `/skylyrics spacing <0.5–3>`.
+- **The now-playing bar** can be dragged anywhere and comes in four looks, with progress line, artist and equalizer.
+- **Timing per song** with one slider; corrections many players agreed on apply for everyone (optional).
+- **Wortgenau:** optional word-time services for many more songs word by word, off until you switch them on.
+- **Hörgenau** (Windows and Linux, optional): a speech AI on your PC times songs nobody has timed, listens from the
+  song's start and checks the sync of word-timed songs. It hears only your music app.
+- **Streamer mode** hides explicit words, and more songs find their lyrics.
+- **Fixes:** with a Spotify account an old song no longer stays on screen while another plays on the PC; skipping
+  within a song Hörgenau is learning no longer crashes the game; works with shader packs.
+
+## Development builds of 1.3.0 (branch `lyricsplus`)
+
+The ground fix and word spacing above were never a development build of their own; they came with 1.3.0.
 
 ### 1.3.0-dev.24 – 2026-11-16
 

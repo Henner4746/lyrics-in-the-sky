@@ -14,7 +14,8 @@
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 **[Neueste Version herunterladen](https://github.com/Henner4746/lyrics-in-the-sky/releases/latest)** ·
-[Quellen](#quellen-alles-womit-die-mod-spricht) · [English version](README.md)
+[Webseite](https://henner4746.github.io/lyrics-in-the-sky/) · [Discord](https://discord.gg/SkXGJ983ez) · [Quellen](#quellen-alles-womit-die-mod-spricht) ·
+[English version](README.md)
 
 <img src="preview/preview.gif" width="720" alt="Gesungene Wörter schweben in der Dämmerung um den Spieler und bleiben stehen, während die Kamera sich dreht">
 
@@ -73,7 +74,7 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
   Equalizer.
 - **Liquid Glass** (Standard): Leiste und Einstellungen aus mattem Glas, die Welt hinter den Einstellungen
   weichgezeichnet. *Klassisch* behält den Schwarz-Weiß-Look.
-- **Ganz nach deinem Geschmack:** Großbuchstaben, Animationstempo, Wackeln im Takt, Songtexte, die sich mit deinem
+- **Ganz nach deinem Geschmack:** Textgröße und wie weit die Wörter auseinander stehen, Großbuchstaben, Animationstempo, Wackeln im Takt, Songtexte, die sich mit deinem
   Blick drehen, was bei Pause passiert (abdunkeln, ausblenden, weiter zeigen), die Texte weiter links oder rechts, die
   eigene Schrift der Leiste und wie das gesungene Wort markiert ist.
 
@@ -121,9 +122,9 @@ Ganzes Vorschauvideo: [preview/lyrics-in-the-sky-preview.mp4](preview/lyrics-in-
 
 1. Die neueste Version von [GitHub Releases](https://github.com/Henner4746/lyrics-in-the-sky/releases/latest) laden:
    die Jar mit `+mc26.3.jar` am Ende für Minecraft 26.3 oder `+mc26.2.jar` für 26.2. Sie zusammen mit Fabric API in
-   den `mods`-Ordner legen. Die Mod ist auch bei
-   [CurseForge](https://www.curseforge.com/minecraft/mc-mods/lyrics-in-the-sky) und Modrinth eingereicht; beide
-   prüfen sie noch.
+   den `mods`-Ordner legen. Die Mod gibt es auch auf
+   [CurseForge](https://www.curseforge.com/minecraft/mc-mods/lyrics-in-the-sky); Modrinth prüft sie noch.
+   Fragen, Fehler oder Ideen: komm in den [Discord](https://discord.gg/SkXGJ983ez).
 2. Spiel starten, Musik starten, Welt betreten.
 3. Die Songtexte kommen von lrclib.net, das ist von Anfang an an. Beim ersten Mal sagt ein Hinweis im Chat,
    was gesendet wird, und bietet das Ausschalten an.
@@ -230,6 +231,7 @@ ohne Cookies oder Schlüssel. Ein Dienst, der nicht antwortet, hat fünf Minuten
 | `/skylyrics songoffset <ms\|reset>` | Timing nur des laufenden Songs korrigieren; `reset` nimmt wieder die gemeinsame Korrektur |
 | `/skylyrics opacity <0.1–1>` | Deckkraft (Standard 0.82) |
 | `/skylyrics scale <0.3–3>` | Textgröße |
+| `/skylyrics spacing <0.5–3>` | Wie weit die Wörter auseinander stehen (1 wie gewohnt) |
 | `/skylyrics height <10–70>` | Höhe über dem Horizont in Grad |
 | `/skylyrics glow <0–2>` | Leuchten bei Nacht und Schatten bei Tag um die Songtexte; über 1 mit dunkler Kontur |
 | `/skylyrics follow <on\|off>` | neue Zeilen erscheinen dort, wo du hinschaust |

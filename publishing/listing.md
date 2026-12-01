@@ -22,6 +22,8 @@ Play music on your PC – Spotify, Amazon Music, YouTube Music or any other play
 
 **Client-side Fabric mod for Minecraft 26.2 and 26.3. Requires [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api).**
 
+Questions, bugs or ideas? Join the [Discord](https://discord.gg/SkXGJ983ez) – German and English.
+
 ## Three ways to show lyrics
 
 - **In the sky:** word groups of different sizes build up each line close above the horizon, on staggered, gently rising rows, so the line reads with depth. Every group fades in as it is sung. Like the sun, it stands behind everything: mountains, trees, houses and clouds are in front of it.
@@ -127,6 +129,9 @@ Not affiliated with Mojang, Microsoft, Spotify, Amazon, Deezer, Apple, NetEase, 
 ## Changelog 1.3.0 (for the file upload)
 
 - Three ways to show lyrics: in the sky, around you, and new on the screen in eleven looks, from subtitles and karaoke to a news ticker, a hopping ball and speech bubbles
+- 16 painted skies behind the lyrics that flare up on every sung word
+- Lyrics in the sky stay above hills, trees and houses, and step aside from a wall right in front
+- German or English, chosen once when the menu first opens
 - New settings menu with every option on its own page and a live preview, in three looks with the same options (Minimal by default, Glas, Prachtvoll); options that do not apply are hidden
 - 22 presets and many new options: own colors and a color picker, rainbow, outline, shadow, capitals, animation speed, beat kick, pause behavior and more
 - The now-playing bar can be dragged anywhere and comes in four looks, with progress line, artist and equalizer
@@ -134,7 +139,9 @@ Not affiliated with Mojang, Microsoft, Spotify, Amazon, Deezer, Apple, NetEase, 
 - Wortgenau: optional word-time services for many more songs word by word (off until you switch them on)
 - Hörgenau (Windows and Linux, optional): a speech AI on your PC times songs nobody has timed, also heard in parts on different days, and checks the sync of word-timed songs; it hears only your music app, shares word times – and the text only of songs nobody has the text of – and introduces itself once
 - Streamer mode hides explicit words
+- New slider for word spacing
 - More songs get lyrics: titles are also tried without version notes
+- Fixed: an old song could stay on screen with a Spotify account; skipping within a song Hörgenau was learning crashed the game
 - Works with shader packs, lyrics kept on your PC, and many fixes
 
 ## Changelog 1.2.2
