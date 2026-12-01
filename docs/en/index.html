@@ -1,0 +1,1322 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<!-- seo -->
+<title>Lyrics in the Sky – Minecraft mod: song lyrics word by word in the sky</title>
+<meta name="description" content="Free Fabric mod for Minecraft 26.2 and 26.3: the song playing on your PC – Spotify, Amazon Music, YouTube Music – appears word by word in the sky, around you or as subtitles. Open source, no login needed.">
+<link rel="canonical" href="https://henner4746.github.io/lyrics-in-the-sky/en/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:url" content="https://henner4746.github.io/lyrics-in-the-sky/en/">
+<meta property="og:title" content="Lyrics in the Sky – song lyrics in the Minecraft sky">
+<meta property="og:description" content="The song you are listening to, sung across the Minecraft sky, word by word. Free Fabric mod for Minecraft 26.2 and 26.3.">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Lyrics in the Sky",
+ "description": "Free Fabric mod for Minecraft Java 26.2 and 26.3 that shows the lyrics of the song you are playing word by word in the sky, around the player or on the screen.",
+ "url": "https://henner4746.github.io/lyrics-in-the-sky/en/", "inLanguage": "en", "applicationCategory": "GameApplication", "applicationSubCategory": "Minecraft mod",
+ "operatingSystem": "Windows, Linux, macOS", "softwareRequirements": "Minecraft Java Edition 26.2 or 26.3, Fabric Loader, Fabric API, Java 25",
+ "downloadUrl": "https://github.com/Henner4746/lyrics-in-the-sky/releases/latest", "image": "https://henner4746.github.io/lyrics-in-the-sky/img/og.png",
+ "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true,
+ "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+ "author": {"@type": "Person", "name": "Henner4746", "url": "https://github.com/Henner4746"},
+ "sameAs": ["https://github.com/Henner4746/lyrics-in-the-sky", "https://www.curseforge.com/minecraft/mc-mods/lyrics-in-the-sky", "https://discord.gg/SkXGJ983ez"]}
+</script>
+<!-- /seo -->
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="alternate" hreflang="de" href="https://henner4746.github.io/lyrics-in-the-sky/">
+<link rel="alternate" hreflang="en" href="https://henner4746.github.io/lyrics-in-the-sky/en/">
+<link rel="alternate" hreflang="x-default" href="https://henner4746.github.io/lyrics-in-the-sky/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lyrics in the Sky">
+<meta property="og:image" content="https://henner4746.github.io/lyrics-in-the-sky/img/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="720">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0a1a">
+<link rel="icon" href="img/icon.png">
+<link rel="sitemap" type="application/xml" href="sitemap.xml">
+<link rel="preload" href="fonts/poppins-semibold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/poppins-medium.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Kalam"; src: url("fonts/kalam-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("fonts/poppins-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("fonts/poppins-medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Poppins"; src: url("fonts/poppins-semibold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+/* Colours taken from the mod: the now-playing bar, its purple highlight, the rose-to-lavender lyrics, the aqua menu title. */
+:root {
+  --ink: #ffffff;
+  --muted: #b9b6c9;
+  --dim: #9d9bb0;
+  --rose: #f6b3dc;
+  --lavender: #b7a3ff;
+  --lantern: #ffd88a;
+  --bar: rgba(19, 16, 36, 0.8);
+  --mark: #8d72de;
+  --aqua: #7ff0e6;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: #0b0a1a; color: var(--ink);
+  font: 400 16px/1.5 "Poppins", system-ui, sans-serif;
+  overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+}
+html[data-lang="de"] .en, html[data-lang="en"] .de { display: none !important; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The world: sky behind, blocks in front of it, words around you in front of everything – the mod's own order. */
+.layer { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#sky { z-index: 0; }
+#land { z-index: 1; }
+#near { z-index: 2; pointer-events: none; }
+#look { position: fixed; inset: 0; z-index: 3; touch-action: none; cursor: grab; }
+#look.drag { cursor: grabbing; }
+
+/* The now-playing bar, as it looks in the game. */
+.pill {
+  position: fixed; z-index: 5; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; height: 40px; max-width: calc(100% - 24px);
+  padding: 0 14px 0 7px; border-radius: 999px;
+  background: var(--bar); border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); pointer-events: none;
+}
+.pill .note { flex: none; width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center; background: #9a80ea; font-size: 14px; }
+.pill .text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; font-size: 15px; }
+.pill .text b { font-weight: 500; border-radius: 5px; padding: 1px 4px; margin: 0 -1px; transition: background-color 0.12s; }
+.pill .text b.now { background: var(--mark); }
+.pill .eq { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 15px; }
+.pill .eq i { width: 3px; height: 40%; border-radius: 1px; background: var(--lavender); }
+
+/* Lyrics on the screen (one of the three places). */
+.subs { position: fixed; z-index: 4; left: 50%; bottom: 19%; transform: translateX(-50%); width: min(92vw, 900px); text-align: center; pointer-events: none; }
+.subs p {
+  display: inline; margin: 0; padding: 0.12em 0.5em; line-height: 1.55;
+  font: 600 calc(clamp(20px, 3.3vw, 36px) * var(--size, 1)) / 1.55 "Poppins", sans-serif;
+  background: rgba(0, 0, 0, 0.5); -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  color: rgba(255, 255, 255, 0.55); opacity: 0; transition: opacity 0.45s ease;
+}
+.subs p.in { opacity: var(--opacity, 0.9); }
+.subs p.out { opacity: 0; }
+.subs p.playful { font-family: "Kalam", cursive; font-weight: 700; }
+.subs span { transition: color 0.15s, text-shadow 0.15s; }
+.subs span.on { color: var(--lantern); text-shadow: 0 0 14px rgba(255, 216, 138, 0.55); }
+
+/* Minecraft's own buttons. */
+.mc {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 6px 12px; text-align: center; text-decoration: none; cursor: pointer; user-select: none;
+  font: 500 15.5px/1.2 "Poppins", sans-serif; color: #fff; text-shadow: 2px 2px 0 #3a3a3a;
+  background: linear-gradient(#8e8e8e, #707070); border: 2px solid #111;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.32), inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+}
+.mc:hover, .mc:focus-visible { border-color: #fff; outline: none; }
+.mc[aria-disabled="true"] { background: #3c3c3c; color: #9a9a9a; text-shadow: none; box-shadow: none; cursor: default; border-color: #111; }
+.mc .out { font-size: 0.8em; opacity: 0.75; }
+.mc kbd { font: 500 11px/1 "Poppins", sans-serif; padding: 3px 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.35); text-shadow: none; }
+.mc.small { min-height: 38px; font-size: 14px; padding: 4px 12px; }
+.mc.pulse { animation: pulse 0.9s ease-in-out infinite alternate; }
+@keyframes pulse { from { border-color: #111; } to { border-color: #fff; box-shadow: inset 0 2px 0 rgba(255,255,255,0.32), inset 0 -3px 0 rgba(0,0,0,0.3), 0 0 18px rgba(183, 163, 255, 0.8); } }
+
+.dock {
+  position: fixed; z-index: 5; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 0 14px; pointer-events: none;
+}
+.dock > div { display: flex; gap: 8px; pointer-events: auto; }
+.lang { display: flex; background: rgba(0, 0, 0, 0.55); border: 2px solid #111; }
+.lang button { font: 600 12px/1 "Poppins", sans-serif; color: #c9c9d6; background: none; border: 0; padding: 0 10px; min-height: 34px; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: #8e8e8e; color: #fff; text-shadow: 1px 1px 0 #3a3a3a; }
+
+.hint {
+  position: fixed; z-index: 4; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); transform: translateX(-50%);
+  margin: 0; width: max-content; max-width: 90vw; text-align: center; color: #e9e6f5; font-size: 14px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); pointer-events: none; transition: opacity 1s ease;
+}
+.hint.gone { opacity: 0; }
+
+/* The mod's settings menu, opened with Right Shift – here it is also the page. */
+.menu {
+  position: fixed; inset: 0; z-index: 8; display: none; overflow: auto;
+  padding: 16px; background: rgba(0, 0, 0, 0.42);
+}
+.menu.open { display: flex; }
+.sheet { margin: auto; width: min(980px, 100%); }
+.panel { background: rgba(10, 9, 20, 0.8); padding: 12px 22px 20px; }
+.panel h2 { margin: 6px 0 14px; text-align: center; color: var(--aqua); font: 500 19px/1.2 "Poppins", sans-serif; text-shadow: 2px 2px 0 rgba(0, 40, 40, 0.65); }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.cap { grid-column: 1 / -1; margin: 6px 2px 0; color: #c4c2d4; font-size: 14.5px; }
+.cap.dim { color: var(--dim); font-size: 13.5px; margin: 4px 2px 2px; }
+.cap.dim span { display: block; }
+.slider { position: relative; display: block; min-height: 42px; background: rgba(0, 0, 0, 0.8); border: 2px solid #111; }
+.slider:focus-within, .slider:hover { border-color: #fff; }
+.slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+.slider input:focus { outline: none; }
+.slider input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 38px; background: linear-gradient(#9c9c9c, #6e6e6e); border: 2px solid #111; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); }
+.slider input::-moz-range-track { background: transparent; }
+.slider input::-moz-range-thumb { width: 8px; height: 34px; border-radius: 0; background: #8a8a8a; border: 2px solid #111; }
+.slider span { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 500 15.5px/1.2 "Poppins", sans-serif; text-shadow: 2px 2px 0 #3a3a3a; }
+.page[hidden] { display: none; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.cards figure { margin: 0; }
+.cards img { display: block; width: 100%; height: auto; aspect-ratio: 854 / 372; object-fit: cover; border: 2px solid #111; }
+.cards figcaption { display: flex; justify-content: space-between; gap: 6px; font-size: 13.5px; margin-top: 3px; }
+.cards code { color: var(--dim); font: 12px/1.6 ui-monospace, Consolas, monospace; }
+.chat { background: rgba(0, 0, 0, 0.45); padding: 10px 14px; margin-bottom: 14px; font: 14px/1.75 ui-monospace, "Cascadia Mono", Consolas, monospace; text-shadow: 1px 1px 0 #2b2b2b; }
+.chat p { margin: 0 0 2px; }
+.chat b { font-weight: 400; color: #fff; }
+.chat span { color: var(--lantern); }
+.back { width: min(320px, 100%); margin: 0 auto; }
+.about { max-width: 780px; margin: 0 auto 16px; color: #d9d7e6; font-size: 15px; line-height: 1.65; }
+.about h3 { margin: 18px 0 4px; color: var(--aqua); font: 500 16.5px/1.3 "Poppins", sans-serif; text-shadow: 1px 1px 0 rgba(0, 40, 40, 0.65); }
+.about h3:first-child { margin-top: 4px; }
+.about p { margin: 0; }
+.about b { color: #fff; font-weight: 500; }
+.about dl { margin: 0; }
+.about dt { margin-top: 10px; color: #fff; font-weight: 500; }
+.about dd { margin: 2px 0 0; }
+.foot { margin: 12px 0 0; text-align: center; color: var(--dim); font-size: 12.5px; }
+.foot a { color: #dcdbe8; }
+
+@media (max-width: 720px) {
+  .grid { grid-template-columns: 1fr; gap: 8px; }
+  .panel { padding: 10px 12px 16px; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pill .text { font-size: 14px; }
+}
+@media (max-width: 480px) {
+  .dock { padding: 0 10px; }
+  .mc.small { font-size: 13px; padding: 4px 9px; }
+  .mc kbd { display: none; }
+  .hint { font-size: 13px; }
+}
+</style>
+<noscript><style>
+  body { overflow: auto; }
+  .menu { display: flex; position: static; background: #0b0a1a; }
+  .pill, .dock, .hint, #look { display: none; }
+</style></noscript>
+</head>
+<body>
+<canvas id="sky" class="layer" aria-hidden="true"></canvas>
+<canvas id="land" class="layer" aria-hidden="true"></canvas>
+<canvas id="near" class="layer" aria-hidden="true"></canvas>
+<div id="look" aria-hidden="true"></div>
+
+<header class="pill" aria-hidden="true">
+  <span class="note">♪</span>
+  <span class="text" id="ptext">Lyrics in the Sky</span>
+  <span class="eq" id="eq"><i></i><i></i><i></i><i></i></span>
+</header>
+<div class="subs" id="subs" aria-hidden="true"></div>
+
+<p class="hint" id="hint">
+  <span class="de" data-touch="Wischen zum Umsehen · unten rechts geht's zum Menü">Ziehen zum Umsehen · rechte Umschalttaste öffnet das Menü</span>
+  <span class="en" data-touch="Swipe to look around · the menu is bottom right">Drag to look around · Right Shift opens the menu</span>
+</p>
+
+<nav class="dock" aria-label="Lyrics in the Sky">
+  <div>
+    <div class="lang" role="group" aria-label="Sprache / Language">
+      <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
+      <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+    </div>
+  </div>
+  <div>
+    <a class="mc small" href="https://github.com/Henner4746/lyrics-in-the-sky/releases/latest" rel="noopener"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+    <button class="mc small" id="openMenu" type="button" aria-haspopup="dialog" aria-controls="menu"><span class="de">Menü</span><span class="en">Menu</span> <kbd>⇧ R</kbd></button>
+  </div>
+</nav>
+
+<main>
+  <h1 class="sr-only">Lyrics in the Sky</h1>
+  <p class="sr-only">
+    <span class="de">Eine Fabric-Mod für Minecraft 26.2 und 26.3: Der Song, den du auf deinem PC hörst – Spotify, Amazon Music, YouTube Music oder ein anderer Player –, erscheint Wort für Wort am Himmel, um dich herum oder auf dem Bildschirm.</span>
+    <span class="en">A Fabric mod for Minecraft 26.2 and 26.3: the song playing on your PC – Spotify, Amazon Music, YouTube Music or any other player – appears word by word in the sky, around you or on your screen.</span>
+  </p>
+
+  <div class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+   <div class="sheet">
+    <div class="panel">
+      <h2 id="menuTitle">Lyrics in the Sky</h2>
+
+      <div class="page" data-page="main">
+        <div class="grid">
+          <a class="mc" href="https://github.com/Henner4746/lyrics-in-the-sky/releases/latest" rel="noopener"><span class="de">Herunterladen</span><span class="en">Download</span> <span class="out">GitHub ↗</span></a>
+          <a class="mc" href="https://www.curseforge.com/minecraft/mc-mods/lyrics-in-the-sky" rel="noopener">CurseForge <span class="out">↗</span></a>
+          <a class="mc" href="https://discord.gg/SkXGJ983ez" rel="noopener">Discord <span class="out">↗</span></a>
+
+          <p class="cap"><span class="de">Probier es aus – die Welt hinter diesem Menü hört auf diese Knöpfe.</span><span class="en">Try it – the world behind this menu listens to these buttons.</span></p>
+          <button class="mc" type="button" data-cycle="mode"></button>
+          <button class="mc" type="button" data-cycle="style"></button>
+          <button class="mc" type="button" data-cycle="sky"></button>
+          <label class="slider"><input type="range" data-slide="size" min="50" max="200" step="5" value="100"><span></span></label>
+          <label class="slider"><input type="range" data-slide="height" min="10" max="50" step="1" value="16"><span></span></label>
+          <label class="slider"><input type="range" data-slide="opacity" min="20" max="100" step="5" value="90"><span></span></label>
+          <button class="mc" type="button" data-goto="skies"><span class="de">Alle 16 Himmel …</span><span class="en">All 16 skies …</span></button>
+          <button class="mc" type="button" data-goto="cmds"><span class="de">Befehle …</span><span class="en">Commands …</span></button>
+          <button class="mc" type="button" data-goto="about"><span class="de">Über die Mod …</span><span class="en">About the mod …</span></button>
+
+          <p class="cap dim">
+            <span class="de">So geht's: Jar und <a href="https://modrinth.com/mod/fabric-api" rel="noopener">Fabric API</a> in den <code>mods</code>-Ordner, Spiel starten, Musik an, Welt betreten, rechte Umschalttaste.</span>
+            <span class="en">How: put the jar and <a href="https://modrinth.com/mod/fabric-api" rel="noopener">Fabric API</a> into <code>mods</code>, start the game, start some music, join a world, press Right Shift.</span>
+            <span class="de">Minecraft Java 26.2 oder 26.3 · Fabric Loader 0.18.4+ bzw. 0.19.3+ · Java 25 · Windows oder Linux, auf dem Mac mit Spotify-Login.</span>
+            <span class="en">Minecraft Java 26.2 or 26.3 · Fabric Loader 0.18.4+ or 0.19.3+ · Java 25 · Windows or Linux, on a Mac with the Spotify login.</span>
+            <span class="de">Songtexte kommen von lrclib.net. Wortgenau und Hörgenau sind optional und bleiben aus, bis du sie einschaltest.</span>
+            <span class="de">Gesungen wird hier „Der Mond ist aufgegangen“ von Matthias Claudius (1779) – gemeinfrei. Die Seite ist stumm.</span>
+            <span class="en">Lyrics come from lrclib.net. Wortgenau and Hörgenau are optional and stay off until you switch them on.</span>
+            <span class="en">This page sings “Twinkle, Twinkle, Little Star” by Jane Taylor (1806) – public domain. The page is silent.</span>
+          </p>
+          <a class="mc" href="https://github.com/Henner4746/lyrics-in-the-sky" rel="noopener"><span class="de">Quellcode</span><span class="en">Source code</span> <span class="out">↗</span></a>
+          <span class="mc" aria-disabled="true"><span class="de">Modrinth: wird geprüft</span><span class="en">Modrinth: under review</span></span>
+          <button class="mc" type="button" data-close><span class="de">Fertig</span><span class="en">Done</span></button>
+        </div>
+      </div>
+
+      <div class="page" data-page="skies" hidden>
+        <p class="cap" style="margin:0 0 10px"><span class="de">Die Mod malt sie selbst, ohne Bilddateien – das hier sind echte Bilder aus dem Spiel.</span><span class="en">The mod paints them itself, without image files – these are real in-game shots.</span></p>
+        <div class="cards" id="cards"></div>
+        <button class="mc back" type="button" data-goto="main"><span class="de">Zurück</span><span class="en">Back</span></button>
+      </div>
+
+      <div class="page" data-page="about" hidden>
+        <article class="about">
+          <div class="de" lang="de">
+            <h3>Was ist Lyrics in the Sky?</h3>
+            <p>Eine kostenlose Fabric-Mod für Minecraft Java 26.2 und 26.3. Sie erkennt, welcher Song gerade auf deinem PC läuft – Spotify, Amazon Music, YouTube Music im Browser oder ein anderer Player – und zeigt den Songtext Wort für Wort im Takt im Spiel. Ganz ohne Anmeldung.</p>
+            <h3>Drei Orte für deine Songtexte</h3>
+            <p><b>Am Himmel:</b> Jede Zeile baut sich hoch über Bergen und Bäumen auf, steht wie die Sonne hinter allem und taucht jedes Mal woanders auf. <b>Um dich herum:</b> Einzelne Wörter schweben groß neben dir und bleiben stehen, während du läufst oder baust. <b>Auf dem Bildschirm:</b> Untertitel, Karaoke, Bühne und acht weitere Looks.</p>
+            <h3>Wort für Wort im Takt</h3>
+            <p>Die Zeilen kommen von LRCLIB, der freien Datenbank für synchrone Songtexte. Optional holt <b>Wortgenau</b> echte Zeiten für jedes einzelne Wort, und <b>Hörgenau</b> hört bei Songs mit, die noch niemand getimt hat – mit einer Sprach-KI auf deinem eigenen PC. Beides bleibt aus, bis du es einschaltest.</p>
+            <h3>Dein Look</h3>
+            <p>16 gemalte Himmel wie Nordlicht, Sternenmeer und Feuerwerk, 22 Vorlagen, eigene Farben, Größe, Höhe und Deckkraft, ein Streamer-Modus, der explizite Wörter versteckt – und ein Menü auf Deutsch und Englisch, das du mit der rechten Umschalttaste öffnest.</p>
+            <h3>Häufige Fragen</h3>
+            <dl>
+              <dt>Brauche ich ein Spotify-Konto?</dt><dd>Nein. Unter Windows und Linux liest die Mod die Wiedergabe direkt vom System. Ein Spotify-Login ist optional – für Musik vom Handy und auf dem Mac (dort noch ungetestet).</dd>
+              <dt>Funktioniert die Mod auf Servern?</dt><dd>Ja. Sie läuft nur bei dir im Client, der Server braucht nichts.</dd>
+              <dt>Was brauche ich?</dt><dd>Minecraft Java 26.2 oder 26.3, Fabric Loader und Fabric API sowie Java 25.</dd>
+              <dt>Kostet die Mod etwas?</dt><dd>Nein. Sie ist kostenlos und Open Source unter der MIT-Lizenz.</dd>
+              <dt>Geht das auch mit Shadern?</dt><dd>Ja, auch mit Iris-Shaderpacks; die gemalten Himmel bleiben dann aus.</dd>
+            </dl>
+          </div>
+          <div class="en" lang="en">
+            <h3>What is Lyrics in the Sky?</h3>
+            <p>A free Fabric mod for Minecraft Java 26.2 and 26.3. It sees which song is playing on your PC – Spotify, Amazon Music, YouTube Music in the browser or any other player – and shows its lyrics word by word, on the beat, in the game. No login needed.</p>
+            <h3>Three places for your lyrics</h3>
+            <p><b>In the sky:</b> every line builds up high above hills and trees, stands behind everything like the sun and shows up somewhere new each time. <b>Around you:</b> single words float big beside you and stay put while you walk or build. <b>On the screen:</b> subtitles, karaoke, a stage and eight more looks.</p>
+            <h3>Word by word, on the beat</h3>
+            <p>The lines come from LRCLIB, the free database of synced lyrics. Optionally, <b>Wortgenau</b> fetches real times for every single word, and <b>Hörgenau</b> listens along to songs nobody has timed yet – with a speech AI on your own PC. Both stay off until you switch them on.</p>
+            <h3>Your look</h3>
+            <p>16 painted skies such as northern lights, a sea of stars and fireworks, 22 presets, your own colours, size, height and opacity, a streamer mode that hides explicit words – and a menu in English and German that opens with Right Shift.</p>
+            <h3>Frequently asked questions</h3>
+            <dl>
+              <dt>Do I need a Spotify account?</dt><dd>No. On Windows and Linux the mod reads what is playing straight from the system. A Spotify login is optional – for music from your phone and on a Mac (not tested there yet).</dd>
+              <dt>Does it work on servers?</dt><dd>Yes. It only runs in your own client; the server needs nothing.</dd>
+              <dt>What do I need?</dt><dd>Minecraft Java 26.2 or 26.3, Fabric Loader and Fabric API, and Java 25.</dd>
+              <dt>Does the mod cost anything?</dt><dd>No. It is free and open source under the MIT licence.</dd>
+              <dt>Does it work with shaders?</dt><dd>Yes, with Iris shader packs too; the painted skies stay off then.</dd>
+            </dl>
+          </div>
+        </article>
+        <button class="mc back" type="button" data-goto="main"><span class="de">Zurück</span><span class="en">Back</span></button>
+      </div>
+
+      <div class="page" data-page="cmds" hidden>
+        <div class="chat" id="chat"></div>
+        <p class="cap dim" style="margin:0 0 12px"><a class="de" href="https://github.com/Henner4746/lyrics-in-the-sky/blob/main/README.de.md#befehle" rel="noopener">Alle Befehle ↗</a><a class="en" href="https://github.com/Henner4746/lyrics-in-the-sky#commands" rel="noopener">All commands ↗</a></p>
+        <button class="mc back" type="button" data-goto="main"><span class="de">Zurück</span><span class="en">Back</span></button>
+      </div>
+    </div>
+    <p class="foot">
+      <span class="de">Idee und Look: Henrik (Henner4746) · Code: Claude · Nicht verbunden mit Mojang, Microsoft oder Spotify</span>
+      <span class="en">Idea and looks: Henrik (Henner4746) · Code: Claude · Not affiliated with Mojang, Microsoft or Spotify</span>
+      <br>
+      <a class="de" href="https://github.com/Henner4746/lyrics-in-the-sky/blob/main/README.de.md#quellen-alles-womit-die-mod-spricht" rel="noopener">Quellen &amp; Datenschutz</a><a class="en" href="https://github.com/Henner4746/lyrics-in-the-sky#sources-everything-the-mod-talks-to" rel="noopener">Sources &amp; privacy</a>
+      · <a href="https://github.com/Henner4746/lyrics-in-the-sky/blob/main/CHANGELOG.md" rel="noopener">Changelog</a>
+      · <a href="https://github.com/Henner4746/lyrics-in-the-sky/blob/main/LICENSE" rel="noopener"><span class="de">MIT-Lizenz</span><span class="en">MIT licence</span></a>
+    </p>
+   </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const root = document.documentElement;
+  root.classList.add("js");
+  // With reduced motion the view never turns by itself and words fade instead of flying; small things still sparkle.
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const MOVE = reduce ? 0 : 1;
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  const D = Math.PI / 180;
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  function mulberry(a) {
+    return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+
+  /* ================= the song this page sings ================= */
+  const BPM = 96, SPB = 60 / BPM, LINE_BEATS = 8, LINE_SEC = LINE_BEATS * SPB;
+  // Real lyrics, public domain: Matthias Claudius (1779) and Jane Taylor (1806). Each line says where it is sung
+  // and which sky belongs to it, so the song walks through the mod's places and skies.
+  const SONGS = {
+    de: [
+      { t: "Der Mond ist aufgegangen", title: true, sky: "afterglow" },
+      { t: "die goldnen Sternlein prangen", sky: "afterglow" },
+      { t: "am Himmel hell und klar", sky: "afterglow" },
+      { t: "der Wald steht schwarz und schweiget", sky: "stars" },
+      { t: "und aus den Wiesen steiget", sky: "stars" },
+      { t: "der weiße Nebel wunderbar", sky: "stars" },
+      { t: "Wie ist die Welt so stille", mode: "around", sky: "stars" },
+      { t: "und in der Dämmrung Hülle", mode: "around", sky: "stars" },
+      { t: "so traulich und so hold", mode: "around", sky: "stars" },
+      { t: "als eine stille Kammer", mode: "screen", sky: "stars" },
+      { t: "wo ihr des Tages Jammer", mode: "screen", sky: "stars" },
+      { t: "verschlafen und vergessen sollt", mode: "screen", sky: "stars" },
+      { t: "Seht ihr den Mond dort stehen?", sky: "northern" },
+      { t: "Er ist nur halb zu sehen", sky: "northern" },
+      { t: "und ist doch rund und schön", sky: "northern", fx: "flash" },
+      { t: "So sind wohl manche Sachen", sky: "pastel" },
+      { t: "die wir getrost belachen", sky: "pastel" },
+      { t: "weil unsre Augen sie nicht sehn", sky: "pastel", menu: true },
+    ],
+    en: [
+      { t: "Twinkle, twinkle, little star", title: true, sky: "afterglow" },
+      { t: "How I wonder what you are", sky: "afterglow" },
+      { t: "Up above the world so high", sky: "afterglow" },
+      { t: "Like a diamond in the sky", sky: "afterglow", fx: "flash" },
+      { t: "When the blazing sun is gone", sky: "stars" },
+      { t: "When he nothing shines upon", sky: "stars" },
+      { t: "Then you show your little light", mode: "around", sky: "stars" },
+      { t: "Twinkle, twinkle, all the night", mode: "around", sky: "stars" },
+      { t: "Then the traveller in the dark", mode: "screen", sky: "stars" },
+      { t: "Thanks you for your tiny spark", mode: "screen", sky: "stars" },
+      { t: "He could not see which way to go", sky: "northern" },
+      { t: "If you did not twinkle so", sky: "northern", fx: "flash" },
+      { t: "Twinkle, twinkle, little star", sky: "pastel" },
+      { t: "How I wonder what you are", sky: "pastel", menu: true },
+    ],
+  };
+  const songLine = abs => { const list = SONGS[lang]; return list[((abs % list.length) + list.length) % list.length]; };
+  // Words fall on eighth notes like a sung line; long words take a beat, a title takes its time.
+  function wordBeats(text, title) {
+    const out = []; let b = title ? 1 : 0.5;
+    for (const w of text.split(" ")) { out.push(b); b += title ? 1.5 : (w.length > 7 ? 1 : 0.5); }
+    return out;
+  }
+
+  /* ================= settings, as in the mod's menu ================= */
+  const settings = { mode: "auto", style: "elegant", sky: "auto", size: 100, height: 16, opacity: 90 };
+  const CYCLES = {
+    mode: ["auto", "sky", "around", "screen"],
+    style: ["elegant", "playful"],
+    sky: ["auto", "afterglow", "northern", "stars", "fireworks", "pastel"],
+  };
+  const NAMES = {
+    mode: { de: "Anzeige", en: "Display", auto: ["Wie im Song", "Follows the song"], sky: ["Am Himmel", "In the sky"], around: ["Um dich herum", "Around you"], screen: ["Bildschirm", "Screen"] },
+    style: { de: "Stil", en: "Style", elegant: ["Elegant", "Elegant"], playful: ["Verspielt", "Playful"] },
+    sky: { de: "Himmel", en: "Sky", auto: ["Wie im Song", "Follows the song"], afterglow: ["Abendrot", "Afterglow"], northern: ["Nordlicht", "Northern lights"], stars: ["Sternenmeer", "Sea of stars"], fireworks: ["Feuerwerk", "Fireworks"], pastel: ["Pastellmorgen", "Pastel morning"] },
+    size: { de: "Größe: {} %", en: "Size: {} %" },
+    height: { de: "Höhe am Himmel: {}°", en: "Height in the sky: {}°" },
+    opacity: { de: "Deckkraft: {} %", en: "Opacity: {} %" },
+  };
+
+  /* ================= the world: a heightmap of blocks ================= */
+  function hash2(x, z, s) {
+    let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul((s | 0) + 1, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  function vnoise(x, z, s) {
+    const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
+    const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+    const a = hash2(xi, zi, s), b = hash2(xi + 1, zi, s), c = hash2(xi, zi + 1, s), d = hash2(xi + 1, zi + 1, s);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, z, s) {
+    let sum = 0, amp = 0.5, f = 1;
+    for (let i = 0; i < 4; i++) { sum += amp * vnoise(x * f, z * f, s + i * 17); f *= 2; amp *= 0.5; }
+    return sum / 0.9375;
+  }
+  const R = 64, N = R * 2, WL = 5, EYE = 12 + 1.62;
+  const HM = new Int16Array(N * N).fill(-1);   // ground height of each column (first free block)
+  const TOP = new Int16Array(N * N).fill(-1);  // the same with trees on it
+  const at = (x, z) => (x < -R || x >= R || z < -R || z >= R) ? -1 : HM[(x + R) * N + (z + R)];
+  const topAt = (x, z) => (x < -R || x >= R || z < -R || z >= R) ? -1 : TOP[(x + R) * N + (z + R)];
+  function wrapAngle(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+  function genHeight(x, z) {
+    const d = Math.hypot(x + 0.5, z + 0.5);
+    let h = 6 + fbm(x * 0.035 + 11.3, z * 0.035 + 7.1, 1) * 7;
+    h -= 6.5 * Math.exp(-((d - 24) ** 2) / 98) * (0.55 + 0.45 * fbm(x * 0.06, z * 0.06, 3));
+    const ridge = 1 - Math.abs(2 * fbm(x * 0.03 + 3.7, z * 0.03 - 5.2, 5) - 1);
+    // Mountains frame the view where the sun sets; straight ahead stays open for it.
+    const side = smooth(0.25, 0.85, Math.abs(wrapAngle(Math.atan2(x + 0.5, -(z + 0.5)))));
+    h += Math.pow(ridge, 2.4) * 26 * smooth(30, 54, d) * (0.3 + 0.7 * side);
+    const k = smooth(3, 9, d);
+    h = 12 * (1 - k) + h * k;
+    return Math.max(1, Math.round(h));
+  }
+  for (let x = -R; x < R; x++) for (let z = -R; z < R; z++) {
+    if (Math.hypot(x + 0.5, z + 0.5) < R - 0.5) HM[(x + R) * N + (z + R)] = genHeight(x, z);
+  }
+  TOP.set(HM);
+
+  const GRASS = 0, STONE = 1, SNOW = 2, SAND = 3;
+  function kindOf(x, z, h) {
+    if (h <= WL) return SAND;
+    if (h >= 27) return SNOW;
+    let steep = 0;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = at(x + dx, z + dz); if (n >= 0) steep = Math.max(steep, h - n); }
+    return (h >= 21 || steep >= 3) ? STONE : GRASS;
+  }
+
+  // Vertex: x y z, r g b, face kind top.
+  function meshBuilder() {
+    const a = [];
+    function quad(v, col, face, kind, top) {
+      for (const i of [0, 1, 2, 0, 2, 3]) a.push(v[i][0], v[i][1], v[i][2], col[0], col[1], col[2], face, kind, top);
+    }
+    // One face of a box from (x0,y0,z0) to (x1,y1,z1).
+    function face(f, x0, y0, z0, x1, y1, z1, col, kind, top) {
+      switch (f) {
+        case 0: quad([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], col, f, kind, top); break;
+        case 1: quad([[x0, y0, z0], [x0, y0, z1], [x1, y0, z1], [x1, y0, z0]], col, f, kind, top); break;
+        case 2: quad([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], col, f, kind, top); break;
+        case 3: quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], col, f, kind, top); break;
+        case 4: quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], col, f, kind, top); break;
+        case 5: quad([[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]], col, f, kind, top); break;
+      }
+    }
+    return { a, face };
+  }
+  const DIRS = [[1, 0, 2], [-1, 0, 3], [0, 1, 4], [0, -1, 5]];
+  function buildTerrain() {
+    const m = meshBuilder();
+    const trees = new Map();
+    const key = (x, y, z) => ((x + 128) * 256 + (z + 128)) * 128 + y;
+    const solid = (x, y, z) => trees.has(key(x, y, z)) || at(x, z) > y;
+    // Trees: an oak trunk and a blob of leaves, as in the game.
+    for (let x = -R + 3; x < R - 3; x++) for (let z = -R + 3; z < R - 3; z++) {
+      const h = at(x, z); if (h < 0) continue;
+      const d = Math.hypot(x, z);
+      // No tree right in front of the eyes, none in the way of the sunset.
+      const ahead = Math.abs(wrapAngle(Math.atan2(x + 0.5, -(z + 0.5)))) < 0.7 && d < 34;
+      if (d < 15 || ahead || h <= WL + 1 || h > 17 || kindOf(x, z, h) !== GRASS || hash2(x, z, 77) > 0.022) continue;
+      const tall = 4 + (hash2(x, z, 78) > 0.5 ? 1 : 0);
+      for (let y = 0; y < tall; y++) trees.set(key(x, h + y, z), "log");
+      for (let y = tall - 2; y <= tall + 1; y++) {
+        const r = y >= tall ? 1 : 2;
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+          if (r === 2 && Math.abs(dx) === 2 && Math.abs(dz) === 2 && hash2(x + dx, z + dz, y) > 0.4) continue;
+          if (y === tall + 1 && Math.abs(dx) + Math.abs(dz) > 1) continue;
+          const k = key(x + dx, h + y, z + dz);
+          if (!trees.has(k)) trees.set(k, "leaf");
+        }
+      }
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+        const i = (x + dx + R) * N + (z + dz + R);
+        if (x + dx >= -R && x + dx < R && z + dz >= -R && z + dz < R) TOP[i] = Math.max(TOP[i], h + tall + 1);
+      }
+    }
+    for (let x = -R; x < R; x++) for (let z = -R; z < R; z++) {
+      const h = at(x, z); if (h < 0) continue;
+      const kind = kindOf(x, z, h);
+      const tint = fbm(x * 0.05, z * 0.05, 21);
+      const top = kind === GRASS ? [lerp(0.33, 0.45, tint), lerp(0.55, 0.63, tint), 0.22]
+        : kind === STONE ? [0.5, 0.5, 0.5] : kind === SNOW ? [0.93, 0.95, 0.98] : [0.84, 0.78, 0.56];
+      m.face(0, x, 0, z, x + 1, h, z + 1, top, 0, h);
+      if (h < WL) m.face(0, x, 0, z, x + 1, WL - 0.12, z + 1, [0.17, 0.29, 0.6], 2, WL);
+      for (const [dx, dz, f] of DIRS) {
+        const n = at(x + dx, z + dz);
+        if (n < 0 || n >= h) continue;
+        const side = kind === GRASS ? [0.47, 0.33, 0.21] : kind === SAND ? [0.8, 0.74, 0.52] : [0.47, 0.47, 0.48];
+        const sk = kind === GRASS ? 1 : kind === SNOW ? 6 : 0;
+        m.face(f, x, n, z, x + 1, h, z + 1, side, sk, h);
+      }
+    }
+    for (const [k, type] of trees) {
+      const y = k % 128, xz = (k - y) / 128, z = xz % 256 - 128, x = (xz - (xz % 256)) / 256 - 128;
+      const col = type === "log" ? [0.4, 0.3, 0.18] : [0.22, 0.42, 0.16];
+      const kind = type === "log" ? 0 : 4;
+      if (!solid(x, y + 1, z)) m.face(0, x, y, z, x + 1, y + 1, z + 1, col, kind, y + 1);
+      if (!solid(x, y - 1, z)) m.face(1, x, y, z, x + 1, y + 1, z + 1, col, kind, y + 1);
+      for (const [dx, dz, f] of DIRS) if (!solid(x + dx, y, z + dz)) m.face(f, x, y, z, x + 1, y + 1, z + 1, col, kind, y + 1);
+    }
+    return new Float32Array(m.a);
+  }
+  function buildClouds() {
+    const m = meshBuilder();
+    const C = 12, y0 = EYE + 36, y1 = y0 + 4;
+    const on = (cx, cz) => vnoise(cx * 0.23 + 5, cz * 0.23 + 9, 13) * 0.7 + vnoise(cx * 0.6, cz * 0.6, 14) * 0.3 > 0.58;
+    for (let cx = -40; cx < 40; cx++) for (let cz = -40; cz < 40; cz++) {
+      if (!on(cx, cz)) continue;
+      const x0 = cx * C, z0 = cz * C, mid = x0 + C / 2;
+      m.face(0, x0, y0, z0, x0 + C, y1, z0 + C, [1, 1, 1], 3, mid);
+      m.face(1, x0, y0, z0, x0 + C, y1, z0 + C, [1, 1, 1], 3, mid);
+      for (const [dx, dz, f] of DIRS) if (!on(cx + dx, cz + dz)) m.face(f, x0, y0, z0, x0 + C, y1, z0 + C, [1, 1, 1], 3, mid);
+    }
+    return new Float32Array(m.a);
+  }
+
+  /* ================= skies (palettes) ================= */
+  const SKIES = {
+    afterglow: { zen: [24, 18, 52], hor: [214, 88, 52], glow: [255, 146, 72], glowA: 0.9, fog: [46, 30, 60], light: [0.66, 0.54, 0.56], warm: 0.45, stars: 0.22, aurora: 0, cloud: [118, 88, 108], sunYaw: 0, sunElev: 3 },
+    stars: { zen: [5, 5, 18], hor: [26, 22, 60], glow: [96, 84, 170], glowA: 0.14, fog: [13, 12, 30], light: [0.26, 0.28, 0.44], warm: 0, stars: 1, aurora: 0, cloud: [38, 38, 62], sunYaw: -0.3, sunElev: -24 },
+    northern: { zen: [4, 9, 22], hor: [12, 42, 50], glow: [60, 200, 170], glowA: 0.2, fog: [8, 22, 28], light: [0.25, 0.38, 0.4], warm: 0, stars: 0.9, aurora: 1, cloud: [28, 46, 56], sunYaw: -0.4, sunElev: -24 },
+    fireworks: { zen: [8, 6, 22], hor: [36, 22, 62], glow: [180, 80, 160], glowA: 0.16, fog: [17, 13, 34], light: [0.3, 0.28, 0.44], warm: 0, stars: 0.7, aurora: 0, cloud: [44, 40, 66], sunYaw: -0.4, sunElev: -24 },
+    pastel: { zen: [72, 96, 166], hor: [246, 178, 152], glow: [255, 204, 166], glowA: 0.75, fog: [132, 118, 150], light: [0.86, 0.79, 0.8], warm: 0.28, stars: 0.04, aurora: 0, cloud: [236, 204, 214], sunYaw: -0.6, sunElev: 4 },
+  };
+  const P = JSON.parse(JSON.stringify(SKIES.afterglow));
+  let target = SKIES.afterglow;
+  function stepPalette(dt) {
+    const k = 1 - Math.exp(-dt / 1.8);
+    for (const key in target) {
+      const v = target[key];
+      if (Array.isArray(v)) for (let i = 0; i < v.length; i++) P[key][i] = lerp(P[key][i], v[i], k);
+      else P[key] = lerp(P[key], v, k);
+    }
+  }
+  const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(3)})`;
+
+  /* ================= camera ================= */
+  const cam = { yaw: 0, pitch: 9 * D, vy: 0, vp: 0 };
+  let W = 1, H = 1, dpr = 1, F = 1, vfov = 68 * D;
+  const B = { f: [0, 0, -1], r: [1, 0, 0], u: [0, 1, 0] };
+  function basis() {
+    const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+    B.f = [sy * cp, sp, -cy * cp]; B.r = [cy, 0, sy]; B.u = [-sy * sp, cp, cy * sp];
+  }
+  const dir = (yaw, elev) => { const ce = Math.cos(elev); return [Math.sin(yaw) * ce, Math.sin(elev), -Math.cos(yaw) * ce]; };
+  function project(x, y, z) {
+    const zc = x * B.f[0] + y * B.f[1] + z * B.f[2];
+    if (zc < 0.02) return null;
+    const xc = x * B.r[0] + z * B.r[2];
+    const yc = x * B.u[0] + y * B.u[1] + z * B.u[2];
+    return [W / 2 + xc / zc * F, H / 2 - yc / zc * F, zc];
+  }
+  const yAt = e => H / 2 - Math.tan(clamp(e - cam.pitch, -1.45, 1.45)) * F;
+  // How high the ground reaches in a direction, as the mod's own GroundClearance measures it.
+  function groundDeg(yaw, half) {
+    let best = 0;
+    for (let s = -2; s <= 2; s++) {
+      const a = yaw + half * s / 2, dx = Math.sin(a), dz = -Math.cos(a);
+      for (const d of [5, 8, 12, 16, 22, 30, 40, 50, 58, 63]) {
+        const h = topAt(Math.floor(dx * d), Math.floor(dz * d));
+        if (h >= 0) best = Math.max(best, Math.atan2(h - EYE, d));
+      }
+    }
+    return Math.min(best, 30 * D);
+  }
+
+  /* ================= canvases ================= */
+  const skyCv = $("#sky"), landCv = $("#land"), nearCv = $("#near");
+  const sctx = skyCv.getContext("2d"), nctx = nearCv.getContext("2d");
+  let gl = null, lctx = null, glState = null;
+  try { gl = landCv.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true }); } catch (e) { gl = null; }
+  if (!gl) lctx = landCv.getContext("2d");
+
+  const VS = `
+attribute vec3 aPos; attribute vec3 aCol; attribute vec3 aMeta;
+uniform mat4 uProj; uniform mat4 uView; uniform float uDrift;
+varying vec3 vPos; varying vec3 vCol; varying vec3 vMeta;
+void main() {
+  vec3 p = aPos;
+  if (aMeta.y > 2.5 && aMeta.y < 3.5) { float c = aMeta.z; float m = mod(c + uDrift + 480.0, 960.0) - 480.0; p.x += m - c; }
+  vPos = p; vCol = aCol; vMeta = aMeta;
+  gl_Position = uProj * uView * vec4(p, 1.0);
+}`;
+  const FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vPos; varying vec3 vCol; varying vec3 vMeta;
+uniform vec3 uEye; uniform vec3 uFog; uniform vec3 uLight; uniform vec3 uSun; uniform vec3 uCloud; uniform float uWarm;
+float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+void main() {
+  float face = vMeta.x; float kind = vMeta.y;
+  vec3 n = vec3(0.0, 1.0, 0.0); float shade = 1.0; vec2 uv = vPos.xz;
+  if (face > 0.5 && face < 1.5) { n = vec3(0.0, -1.0, 0.0); shade = 0.5; }
+  else if (face > 1.5 && face < 3.5) { n = vec3(face < 2.5 ? 1.0 : -1.0, 0.0, 0.0); shade = 0.8; uv = vPos.zy; }
+  else if (face > 3.5) { n = vec3(0.0, 0.0, face < 4.5 ? 1.0 : -1.0); shade = 0.62; uv = vPos.xy; }
+  float dist = length(vPos.xz - uEye.xz);
+  if (kind > 2.5 && kind < 3.5) {
+    vec3 c = uCloud * (face < 0.5 ? 1.0 : (face < 1.5 ? 0.8 : 0.9));
+    float cf = smoothstep(110.0, 470.0, dist);
+    gl_FragColor = vec4(mix(c, uFog, cf * 0.7), 0.74 * (1.0 - cf * 0.9));
+    return;
+  }
+  vec3 col = vCol;
+  float depth = vMeta.z - vPos.y;
+  if (kind > 0.5 && kind < 1.5) col = depth < 0.19 ? vec3(0.33, 0.56, 0.22) : (depth < 3.0 ? vCol : vec3(0.47, 0.47, 0.48));
+  if (kind > 5.5) col = depth < 0.19 ? vec3(0.93, 0.95, 0.98) : vCol;
+  vec2 px = floor(uv * 16.0 + 0.001);
+  vec3 cell = floor(vPos - n * 0.01);
+  float tex = hash(vec3(px, cell.x * 7.0 + cell.y * 13.0 + cell.z * 3.0));
+  float amt = (kind > 1.5 && kind < 2.5) ? 0.05 : 0.16;
+  col *= 1.0 - amt + 2.0 * amt * tex;
+  if (kind > 3.5 && kind < 4.5 && tex < 0.14) col *= 0.55;
+  vec3 lit = col * shade * uLight * (1.0 + uWarm * max(dot(n, uSun), 0.0));
+  if (kind > 1.5 && kind < 2.5) lit = mix(lit, uFog * 1.2, 0.3);
+  float f = smoothstep(26.0, 64.0, dist);
+  gl_FragColor = vec4(mix(lit, uFog, f), 1.0);
+}`;
+  function setupGL() {
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    const buf = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return { b, n: data.length / 9 }; };
+    const u = name => gl.getUniformLocation(prog, name);
+    return {
+      prog, terrain: buf(buildTerrain()), clouds: buf(buildClouds()),
+      aPos: gl.getAttribLocation(prog, "aPos"), aCol: gl.getAttribLocation(prog, "aCol"), aMeta: gl.getAttribLocation(prog, "aMeta"),
+      uProj: u("uProj"), uView: u("uView"), uDrift: u("uDrift"), uEye: u("uEye"), uFog: u("uFog"), uLight: u("uLight"),
+      uSun: u("uSun"), uCloud: u("uCloud"), uWarm: u("uWarm"),
+    };
+  }
+  if (gl) { try { glState = setupGL(); } catch (e) { console.warn(e); glState = null; } }
+  if (!glState) buildTerrain(); // still fills the tree heights the lyrics keep clear of
+
+  function drawLand(clock) {
+    if (!glState) return drawLandFlat();
+    const g = glState;
+    gl.viewport(0, 0, landCv.width, landCv.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(g.prog);
+    const f = 1 / Math.tan(vfov / 2), aspect = W / H, near = 0.1, far = 1200;
+    gl.uniformMatrix4fv(g.uProj, false, new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0]));
+    const r = B.r, uu = B.u, fw = B.f, e = [0, EYE, 0];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    gl.uniformMatrix4fv(g.uView, false, new Float32Array([r[0], uu[0], -fw[0], 0, r[1], uu[1], -fw[1], 0, r[2], uu[2], -fw[2], 0, -dot(r, e), -dot(uu, e), dot(fw, e), 1]));
+    gl.uniform1f(g.uDrift, clock * 0.6);
+    gl.uniform3f(g.uEye, 0, EYE, 0);
+    gl.uniform3f(g.uFog, P.fog[0] / 255, P.fog[1] / 255, P.fog[2] / 255);
+    gl.uniform3f(g.uLight, P.light[0], P.light[1], P.light[2]);
+    const s = dir(P.sunYaw, Math.max(P.sunElev, 2) * D);
+    gl.uniform3f(g.uSun, s[0], s[1], s[2]);
+    gl.uniform3f(g.uCloud, P.cloud[0] / 255, P.cloud[1] / 255, P.cloud[2] / 255);
+    gl.uniform1f(g.uWarm, P.warm);
+    const bind = m => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+      gl.enableVertexAttribArray(g.aPos); gl.vertexAttribPointer(g.aPos, 3, gl.FLOAT, false, 36, 0);
+      gl.enableVertexAttribArray(g.aCol); gl.vertexAttribPointer(g.aCol, 3, gl.FLOAT, false, 36, 12);
+      gl.enableVertexAttribArray(g.aMeta); gl.vertexAttribPointer(g.aMeta, 3, gl.FLOAT, false, 36, 24);
+    };
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+    bind(g.terrain); gl.drawArrays(gl.TRIANGLES, 0, g.terrain.n);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    bind(g.clouds); gl.drawArrays(gl.TRIANGLES, 0, g.clouds.n);
+    gl.depthMask(true);
+  }
+  // Without WebGL: the outline of the same hills, step by step.
+  let PROF = null;
+  function drawLandFlat() {
+    if (!lctx) return;
+    if (!PROF) {
+      PROF = new Float32Array(720);
+      for (let i = 0; i < 720; i++) PROF[i] = groundDeg(i * 0.5 * D, 0);
+    }
+    const c = lctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    c.fillStyle = rgb(mixc(P.fog, [0, 0, 0], 0.35));
+    c.beginPath(); c.moveTo(0, H);
+    for (let x = 0; x <= W + 6; x += 6) {
+      const yaw = cam.yaw + Math.atan((x - W / 2) / F);
+      const i = ((Math.round(yaw / D * 2) % 720) + 720) % 720;
+      c.lineTo(x, Math.round(yAt(PROF[i] - 1.5 * D) / 6) * 6);
+    }
+    c.lineTo(W, H); c.closePath(); c.fill();
+  }
+
+  /* ================= sky drawing ================= */
+  const STARS = (() => { const rnd = mulberry(99); return Array.from({ length: 460 }, () => {
+    const d = dir(rnd() * Math.PI * 2, (3 + Math.pow(rnd(), 0.8) * 85) * D);
+    return { d, r: rnd() < 0.15 ? 2 : 1.3, p: rnd() * 6.28, s: 0.6 + rnd() * 1.8 }; }); })();
+  let flash = 0, pulse = 0;
+  const bursts = [], shooters = [];
+  function drawSky(clock, t) {
+    const c = sctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const yH = yAt(0), yZ = yAt(42 * D);
+    let g = c.createLinearGradient(0, yZ, 0, yH);
+    g.addColorStop(0, rgb(P.zen)); g.addColorStop(0.55, rgb(mixc(P.zen, P.hor, 0.3))); g.addColorStop(0.85, rgb(mixc(P.zen, P.hor, 0.7))); g.addColorStop(1, rgb(P.hor));
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (yH < H) {
+      g = c.createLinearGradient(0, yH, 0, Math.max(yH + 1, yAt(-8 * D)));
+      g.addColorStop(0, rgb(P.hor)); g.addColorStop(1, rgb(P.fog));
+      c.fillStyle = g; c.fillRect(0, Math.max(0, yH), W, H);
+    }
+    // The red glow where the sun goes down, strongest on its side.
+    if (P.glowA > 0.01 && yH > 0) {
+      g = c.createLinearGradient(0, yAt(20 * D), 0, yH);
+      g.addColorStop(0, rgba(P.glow, 0)); g.addColorStop(1, rgba(P.glow, P.glowA * 0.32));
+      c.fillStyle = g; c.fillRect(0, 0, W, Math.min(H, yH));
+      const sp = project(...dir(P.sunYaw, 0.5 * D));
+      if (sp) {
+        c.save(); c.translate(sp[0], yH); c.scale(2.6, 1);
+        const r = F * 0.8, rg = c.createRadialGradient(0, 0, 0, 0, 0, r);
+        rg.addColorStop(0, rgba(P.glow, P.glowA)); rg.addColorStop(0.4, rgba(P.glow, P.glowA * 0.4)); rg.addColorStop(1, rgba(P.glow, 0));
+        c.fillStyle = rg; c.fillRect(-r, -r, 2 * r, 2 * r); c.restore();
+      }
+    }
+    if (flash > 0.01) { c.fillStyle = `rgba(214, 204, 255, ${(flash * 0.2).toFixed(3)})`; c.fillRect(0, 0, W, H); }
+    if (P.stars > 0.02) {
+      c.fillStyle = "#fff";
+      for (const s of STARS) {
+        const p = project(s.d[0], s.d[1], s.d[2]);
+        if (!p || p[0] < -2 || p[0] > W + 2 || p[1] < -2 || p[1] > H) continue;
+        c.globalAlpha = clamp(P.stars * (0.55 + 0.45 * Math.sin(s.p + clock * s.s)) * (1 + flash * 0.6), 0, 1);
+        c.fillRect(p[0], p[1], s.r, s.r);
+      }
+      c.globalAlpha = 1;
+    }
+    if (P.aurora > 0.02) {
+      const hues = [[90, 240, 180], [170, 140, 255], [80, 210, 230]];
+      c.globalCompositeOperation = "lighter";
+      // Curtains of light: thin rays hanging from a wavy edge, brighter on every sung word.
+      c.lineWidth = 3;
+      for (let k = 0; k < 3; k++) {
+        const base = 24 + k * 8, depth = F * (0.16 + k * 0.03);
+        g = c.createLinearGradient(0, yAt((base + 7) * D), 0, yAt((base - 7) * D) + depth);
+        g.addColorStop(0, rgba(hues[k], 0));
+        g.addColorStop(0.12, rgba(hues[k], P.aurora * 0.55));
+        g.addColorStop(1, rgba(hues[k], 0));
+        c.strokeStyle = g;
+        for (let x = -6; x <= W + 6; x += 4) {
+          const yaw = cam.yaw + Math.atan((x - W / 2) / F);
+          const e = (base + 5 * Math.sin(yaw * 3 + clock * 0.2 * (k + 1) + k) + 2 * Math.sin(yaw * 8 - clock * 0.33)) * D;
+          const ray = 0.5 + 0.5 * Math.sin(yaw * 90 + k * 3 + clock * 0.8) * Math.sin(yaw * 37 - clock * 0.5);
+          c.globalAlpha = clamp((0.25 + 0.75 * ray) * (0.7 + pulse * 0.6), 0, 1);
+          const y = yAt(e);
+          c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + depth * (0.55 + 0.45 * ray)); c.stroke();
+        }
+      }
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = "source-over";
+    }
+    // The square sun and moon of the game.
+    if (P.sunElev > -9) {
+      const p = project(...dir(P.sunYaw, P.sunElev * D));
+      if (p) {
+        const s = F * Math.tan(3.4 * D);
+        const halo = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], s * 2.4);
+        halo.addColorStop(0, "rgba(255, 236, 170, 0.55)"); halo.addColorStop(1, "rgba(255, 236, 170, 0)");
+        c.fillStyle = halo; c.fillRect(p[0] - s * 2.4, p[1] - s * 2.4, s * 4.8, s * 4.8);
+        c.fillStyle = "#ffe9a8"; c.fillRect(p[0] - s / 2, p[1] - s / 2, s, s);
+        c.fillStyle = "#fffbe6"; c.fillRect(p[0] - s * 0.3, p[1] - s * 0.3, s * 0.6, s * 0.6);
+      }
+    }
+    if (P.stars > 0.45) {
+      const p = project(...dir(0.42, 27 * D));
+      if (p) {
+        const s = F * Math.tan(3.6 * D);
+        c.globalAlpha = clamp((P.stars - 0.45) / 0.5, 0, 1);
+        c.fillStyle = "#dfe3f0"; c.fillRect(p[0] - s / 2, p[1] - s / 2, s, s);
+        c.fillStyle = "#b9bfd3";
+        c.fillRect(p[0] - s * 0.38, p[1] - s * 0.25, s * 0.18, s * 0.18);
+        c.fillRect(p[0] - s * 0.2, p[1] + s * 0.18, s * 0.14, s * 0.12);
+        c.fillStyle = "rgba(24, 26, 48, 0.82)"; // the dark half
+        c.fillRect(p[0], p[1] - s / 2, s / 2, s);
+        c.globalAlpha = 1;
+      }
+    }
+    for (let i = shooters.length - 1; i >= 0; i--) {
+      const s = shooters[i], tau = (clock - s.t0) / 0.9;
+      if (tau > 1) { shooters.splice(i, 1); continue; }
+      const head = project(...dir(s.yaw + Math.cos(s.a) * tau * 0.5, s.elev + Math.sin(s.a) * tau * 0.5));
+      const tail = project(...dir(s.yaw + Math.cos(s.a) * Math.max(0, tau - 0.18) * 0.5, s.elev + Math.sin(s.a) * Math.max(0, tau - 0.18) * 0.5));
+      if (!head || !tail) continue;
+      const sg = c.createLinearGradient(tail[0], tail[1], head[0], head[1]);
+      sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(1, `rgba(255,255,255,${(1 - tau).toFixed(3)})`);
+      c.strokeStyle = sg; c.lineWidth = 2; c.beginPath(); c.moveTo(tail[0], tail[1]); c.lineTo(head[0], head[1]); c.stroke();
+    }
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i], tau = clock - b.t0;
+      if (tau > 1.9) { bursts.splice(i, 1); continue; }
+      const spread = (1 - Math.exp(-2.6 * tau)) / 2.6;
+      c.globalCompositeOperation = "lighter";
+      for (const q of b.parts) {
+        const e = b.elev + Math.sin(q.a) * q.v * spread - 0.03 * tau * tau;
+        const y = b.yaw + Math.cos(q.a) * q.v * spread / Math.cos(b.elev);
+        const p = project(...dir(y, e));
+        if (!p) continue;
+        const life = clamp(1 - tau / 1.9, 0, 1);
+        c.globalAlpha = life * 0.35; c.fillStyle = q.c; c.fillRect(p[0] - 4, p[1] - 4, 8, 8);
+        c.globalAlpha = life; c.fillRect(p[0] - 2, p[1] - 2, 4, 4);
+      }
+      c.globalCompositeOperation = "source-over";
+      c.globalAlpha = 1;
+    }
+    for (const line of lines) if (line.mode === "sky") drawSkyLine(c, line, t);
+  }
+
+  /* ================= the lines ================= */
+  const lines = [];
+  let lineAbs = -1, started = false, clockBase = 0;
+  const PLAYFUL = ["#ffb3d9", "#c3b1ff", "#ffd88a", "#9ff0c8", "#8fd3ff"];
+  const fontFor = (style, size) => style === "playful" ? `700 ${size.toFixed(1)}px Kalam, cursive` : `600 ${size.toFixed(1)}px Poppins, sans-serif`;
+
+  function layoutSky(line) {
+    const c = sctx, words = line.words, n = words.length;
+    const base = clamp(Math.min(W * 1.25, H * 1.3) * 0.056, 22, 74) * settings.size / 100 * (line.title ? 1.5 : 1);
+    const rnd = mulberry(line.abs * 7919 + 13);
+    let longest = null;
+    if (n > 2 && !line.title) longest = words.reduce((a, b) => (b.text.replace(/\W/g, "").length > a.text.replace(/\W/g, "").length ? b : a));
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (const w of words) {
+      let s = base;
+      if (line.style === "playful") s *= 0.88 + rnd() * 0.3;
+      const small = !line.title && n > 2 && w.text.length <= 3;
+      if (w === longest) s *= 1.4; else if (small) s *= 0.72;
+      w.size = s; w.font = fontFor(line.style, s);
+      c.font = w.font; w.w = c.measureText(w.text).width;
+      w.raise = small ? -s * 0.42 : 0;
+      w.color = PLAYFUL[(w.k + line.abs) % PLAYFUL.length];
+    }
+    c.restore();
+    const maxW = Math.min(W * 0.84, base * 13.5);
+    const gap = base * 0.3 * (line.style === "playful" ? 1.15 : 1);
+    const rows = [[]]; let rw = 0;
+    for (const w of words) {
+      if (rows[rows.length - 1].length && rw + gap + w.w > maxW) { rows.push([]); rw = 0; }
+      const row = rows[rows.length - 1];
+      rw += (row.length ? gap : 0) + w.w; row.push(w);
+    }
+    const info = rows.map(row => ({ row, h: Math.max(...row.map(w => w.size)), width: row.reduce((s, w, i) => s + w.w + (i ? gap : 0), 0) }));
+    const total = info.reduce((s, r) => s + r.h * 0.98, 0);
+    let y = -total / 2, widest = 0;
+    info.forEach((ri, r) => {
+      y += ri.h * 0.82;
+      const tilt = line.style === "elegant" ? -0.09 + rnd() * 0.07 : (rnd() - 0.5) * 0.1;
+      const shift = r === 0 ? (rnd() - 0.5) * base * 0.6 : (r % 2 ? 1 : -1) * base * (0.5 + rnd() * 0.6);
+      let x = -ri.width / 2 + shift;
+      for (const [i, w] of ri.row.entries()) {
+        // Small words sit raised beside the word before them, never at the start of a row.
+        w.x = x; w.y = y + (i ? w.raise : 0) + (x + w.w / 2) * Math.tan(tilt);
+        w.rot = tilt + (line.style === "playful" ? (rnd() - 0.5) * 0.16 : 0);
+        x += w.w + gap;
+      }
+      widest = Math.max(widest, ri.width + Math.abs(shift) * 2);
+      y += ri.h * 0.16;
+    });
+    line.w = widest; line.h = total + base * 0.6;
+    line.roll = (rnd() - 0.5) * 0.06;
+  }
+  // A new line appears where you look, beside the last one, and always above the hills (the mod's ground fix).
+  function placeSky(line) {
+    const hfov = Math.atan((W / 2) / F);
+    const halfW = Math.atan((line.w / 2) / F), halfH = Math.atan((line.h / 2) / F);
+    const room = Math.max(0, hfov - halfW - 3 * D);
+    const offs = [0, -0.6, 0.55, -0.3, 0.75, -0.8, 0.3, 0.9, -0.5];
+    const yaw = cam.yaw + (line.title ? 0 : offs[line.abs % offs.length]) * room;
+    const want = (settings.height + [0, 4, -3, 6, -2, 3][line.abs % 6]) * D;
+    const ground = groundDeg(yaw, halfW) + 2.5 * D + halfH;
+    let elev = Math.max(want, ground);
+    const top = cam.pitch + Math.atan((H / 2 - 66) / F) - halfH;
+    if (top > ground) elev = Math.min(elev, top);
+    // While the last line still fades out, the new one keeps out of its way: above it, or else below.
+    const prev = lines.filter(l => l !== line && l.mode === "sky" && l.yaw != null).pop();
+    if (prev) {
+      const pw = Math.atan((prev.w / 2) / F), ph = Math.atan((prev.h / 2) / F);
+      if (Math.abs(wrapAngle(yaw - prev.yaw)) < halfW + pw && Math.abs(elev - prev.elev) < halfH + ph) {
+        const above = prev.elev + ph + halfH + 1.5 * D, below = prev.elev - ph - halfH - 1.5 * D;
+        if (above <= Math.max(top, ground)) elev = above;
+        else if (below >= ground) elev = below;
+      }
+    }
+    line.yaw = yaw; line.elev = elev;
+  }
+  function drawSkyLine(c, line, t) {
+    const p = project(...dir(line.yaw, line.elev));
+    if (!p) return;
+    const night = clamp(P.stars, 0, 1);
+    c.save(); c.translate(p[0], p[1]); c.rotate(line.roll);
+    c.textAlign = "left"; c.textBaseline = "alphabetic";
+    for (const w of line.words) {
+      const a = ease(clamp((t - w.t) / 0.45, 0, 1));
+      if (a <= 0) continue;
+      const e = line.exitAt == null ? 0 : clamp((t - line.exitAt - w.delay) / 0.9, 0, 1);
+      if (e >= 1) continue;
+      const bob = line.style === "playful" && !reduce ? -Math.abs(Math.sin((t / SPB) * Math.PI)) * w.size * 0.06 : 0;
+      c.save();
+      c.translate(w.x, w.y + MOVE * ((1 - a) * w.size * 0.4 - e * w.size * 0.7) + bob);
+      c.rotate(w.rot);
+      if (line.style === "elegant") c.transform(1, 0, -0.2, 1, 0, 0);
+      const sc = 1 + MOVE * (e * 0.08 - (1 - a) * 0.06); c.scale(sc, sc);
+      const alpha = a * (1 - e) * settings.opacity / 100;
+      c.globalAlpha = alpha;
+      c.font = w.font;
+      c.shadowColor = night > 0.5 ? "rgba(184, 166, 255, 0.6)" : "rgba(40, 18, 70, 0.5)";
+      c.shadowBlur = w.size * (night > 0.5 ? 0.35 : 0.14);
+      if (line.style === "playful") c.fillStyle = w.color;
+      else {
+        const g = c.createLinearGradient(0, -w.size * 0.75, 0, w.size * 0.1);
+        g.addColorStop(0, "#f6b3dc"); g.addColorStop(1, "#b5a1ff");
+        c.fillStyle = g;
+      }
+      c.fillText(w.text, 0, 0);
+      const k = 1 - clamp((t - w.t) / 0.8, 0, 1);
+      if (k > 0) { c.shadowBlur = 0; c.globalAlpha = alpha * k * 0.85; c.fillStyle = "#fff4d6"; c.fillText(w.text, 0, 0); }
+      c.restore();
+    }
+    c.restore();
+  }
+
+  // Words around you: each in its own spot – side by side across the view, on three heights, near and far.
+  function spawnAround(line, w) {
+    const n = line.words.length, hfov = Math.atan((W / 2) / F);
+    const longest = line.words.reduce((a, b) => (b.text.length > a.text.length ? b : a));
+    let size = 0.8;
+    if (w === longest && n > 2) size *= 1.3; else if (w.text.length <= 3) size *= 0.75;
+    const spread = Math.min(0.24, hfov * 1.7 / Math.max(1, n));
+    const yaw = cam.yaw + (w.k - (n - 1) / 2) * spread + (Math.random() - 0.5) * 0.05;
+    const d = [7, 9.5, 8][w.k % 3] + Math.random() * 1.2;
+    const px = Math.sin(yaw) * d, pz = -Math.cos(yaw) * d;
+    let y = [0.2, 2.1, 1.1][w.k % 3] + Math.random() * 0.3 + Math.tan(cam.pitch - 9 * D) * d;
+    const ground = at(Math.floor(px), Math.floor(pz));
+    if (ground >= 0) y = Math.max(y, ground - EYE + 0.8);
+    w.pos = [px, y, pz];
+    w.wsize = size * settings.size / 100;
+    w.rot = (Math.random() - 0.5) * 0.24; w.sx = 0.8 + Math.random() * 0.2; w.ky = (Math.random() - 0.5) * 0.3;
+  }
+  function drawNear(t) {
+    const c = nctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const items = [];
+    for (const line of lines) {
+      if (line.mode !== "around") continue;
+      for (const w of line.words) {
+        if (t < w.t) continue;
+        if (!w.pos) spawnAround(line, w);
+        const e = line.exitAt == null ? 0 : clamp((t - line.exitAt - w.delay) / 0.9, 0, 1);
+        if (e >= 1) continue;
+        const p = project(w.pos[0], w.pos[1] + MOVE * e * 0.7, w.pos[2]);
+        if (p) items.push([p, w, e, line]);
+      }
+    }
+    items.sort((a, b) => b[0][2] - a[0][2]);
+    c.textAlign = "center"; c.textBaseline = "middle";
+    for (const [p, w, e, line] of items) {
+      const a = ease(clamp((t - w.t) / 0.4, 0, 1));
+      const px = w.wsize / p[2] * F;
+      if (px < 3) continue;
+      c.save();
+      c.translate(p[0], p[1]); c.rotate(w.rot);
+      c.transform(w.sx, w.ky, line.style === "elegant" ? -0.18 : 0, 1, 0, 0);
+      const sc = 1 - MOVE * 0.3 * (1 - a); c.scale(sc, sc);
+      const alpha = a * (1 - e) * settings.opacity / 100;
+      c.globalAlpha = alpha;
+      c.font = fontFor(line.style, px);
+      c.shadowColor = "rgba(20, 8, 50, 0.55)"; c.shadowBlur = px * 0.18; c.shadowOffsetY = px * 0.04;
+      if (line.style === "playful") c.fillStyle = PLAYFUL[(w.k + line.abs) % PLAYFUL.length];
+      else {
+        const g = c.createLinearGradient(0, -px * 0.5, 0, px * 0.45);
+        g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#b9a5ff");
+        c.fillStyle = g;
+      }
+      c.fillText(w.text, 0, 0);
+      const k = 1 - clamp((t - w.t) / 0.7, 0, 1);
+      if (k > 0) { c.shadowColor = "transparent"; c.globalAlpha = alpha * k * 0.8; c.fillStyle = "#fff4d6"; c.fillText(w.text, 0, 0); }
+      c.restore();
+    }
+  }
+
+  const subs = $("#subs"), ptext = $("#ptext"), eqBars = $$("#eq i"), menuBtn = $("#openMenu");
+  function buildSubs(line) {
+    subs.querySelectorAll("p").forEach(p => { p.classList.add("out"); setTimeout(() => p.remove(), 600); });
+    const p = document.createElement("p");
+    p.className = line.style;
+    line.words.forEach((w, i) => {
+      const s = document.createElement("span"); s.textContent = w.text; p.appendChild(s);
+      if (i < line.words.length - 1) p.appendChild(document.createTextNode(" "));
+      w.el = s;
+    });
+    subs.appendChild(p); line.subEl = p;
+    void p.offsetWidth; // start the fade-in from the hidden state
+    p.classList.add("in");
+  }
+  function buildPill(line) {
+    ptext.textContent = "";
+    line.pill = line.words.map((w, i) => {
+      const b = document.createElement("b"); b.textContent = w.text; ptext.appendChild(b);
+      if (i < line.words.length - 1) ptext.appendChild(document.createTextNode(" "));
+      return b;
+    });
+    line.pillNow = -2;
+  }
+
+  function newLine(abs, keepOthers) {
+    if (!keepOthers) for (const l of lines) if (l.exitAt == null) { l.exitAt = abs * LINE_SEC; if (l.subEl) { const el = l.subEl; el.classList.add("out"); setTimeout(() => el.remove(), 600); } }
+    const s = songLine(abs);
+    const text = s.t, beats = wordBeats(text, s.title), start = abs * LINE_SEC;
+    const mode = settings.mode === "auto" ? (s.mode || "sky") : settings.mode;
+    const line = {
+      abs, title: !!s.title, mode, style: settings.style, start, exitAt: null, fx: s.fx || null,
+      words: text.split(" ").map((w, k) => ({ text: w, k, t: start + beats[k] * SPB, delay: Math.random() * 0.35, fired: false })),
+    };
+    if (mode === "sky") { layoutSky(line); placeSky(line); }
+    if (mode === "screen") buildSubs(line);
+    lines.push(line);
+    while (lines.length > 4) lines.shift();
+    buildPill(line);
+    if (settings.sky === "auto") target = SKIES[s.sky || "stars"];
+    menuBtn.classList.toggle("pulse", !!s.menu);
+    if (P.stars > 0.6 && Math.random() < 0.7) {
+      shooters.push({ yaw: cam.yaw + (Math.random() - 0.5) * 0.9, elev: (30 + Math.random() * 20) * D, a: Math.PI + (Math.random() - 0.5) * 0.8 + (Math.random() < 0.5 ? 0 : Math.PI) * 0, t0: performance.now() / 1000 });
+    }
+  }
+  function currentLine() { for (let i = lines.length - 1; i >= 0; i--) if (lines[i].abs === lineAbs) return lines[i]; return null; }
+  function songSeconds() {
+    return performance.now() / 1000 - clockBase;
+  }
+  function updateSong(t, clock) {
+    const abs = Math.floor(t / LINE_SEC);
+    if (abs !== lineAbs) { lineAbs = abs; newLine(abs); }
+    for (let i = lines.length - 1; i >= 0; i--) if (lines[i].exitAt != null && t - lines[i].exitAt > 1.6) lines.splice(i, 1);
+    const line = currentLine();
+    if (!line) return;
+    const useFireworks = line.fx === "fireworks" || settings.sky === "fireworks";
+    let k = -1;
+    line.words.forEach((w, i) => {
+      if (t >= w.t) k = i;
+      if (!w.fired && t >= w.t) {
+        w.fired = true; pulse = 1;
+        if (line.fx === "flash") flash = 1;
+        if (useFireworks) {
+          // Beside the line, alternating left and right, so the words stay readable.
+          const hfov = Math.atan((W / 2) / F);
+          const side = (w.k % 2 ? 1 : -1) * (0.35 + Math.random() * 0.5) * hfov;
+          const yaw = cam.yaw + side;
+          const elev = clamp((line.mode === "sky" ? line.elev / D : 24) + (Math.random() - 0.3) * 12, 14, cam.pitch / D + 26) * D;
+          const cols = ["#ffd88a", "#f6b3dc", "#b7a3ff", "#9ff0c8", "#ffffff"];
+          const c = cols[Math.floor(Math.random() * cols.length)];
+          bursts.push({ yaw, elev, t0: clock, parts: Array.from({ length: 46 }, (_, j) => ({ a: j / 46 * Math.PI * 2 + Math.random() * 0.15, v: 0.22 + Math.random() * 0.1, c })) });
+        }
+      }
+      if (w.el) w.el.classList.toggle("on", t >= w.t);
+    });
+    if (k !== line.pillNow) { line.pill.forEach((b, i) => b.classList.toggle("now", i === k)); line.pillNow = k; }
+  }
+
+  /* ================= looking around ================= */
+  const look = $("#look");
+  let drag = null, lastTouch = -1e9, hinted = false;
+  const hint = $("#hint");
+  function touched() {
+    lastTouch = performance.now() / 1000;
+    if (!hinted) { hinted = true; setTimeout(() => hint.classList.add("gone"), 1500); }
+  }
+  look.addEventListener("pointerdown", e => {
+    drag = { x: e.clientX, y: e.clientY, t: performance.now() };
+    try { look.setPointerCapture(e.pointerId); } catch (err) {}
+    look.classList.add("drag"); cam.vy = cam.vp = 0; touched();
+  });
+  look.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const now = performance.now(), dts = Math.max(8, now - drag.t) / 1000;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = 1 / F;
+    cam.yaw -= dx * k; cam.pitch += dy * k;
+    cam.vy = clamp(-dx * k / dts, -3, 3); cam.vp = clamp(dy * k / dts, -2, 2);
+    drag.x = e.clientX; drag.y = e.clientY; drag.t = now; touched();
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    if (performance.now() - drag.t > 90) cam.vy = cam.vp = 0;
+    drag = null; look.classList.remove("drag");
+  };
+  look.addEventListener("pointerup", endDrag);
+  look.addEventListener("pointercancel", endDrag);
+  function updateCamera(dt, clock) {
+    if (!drag) {
+      cam.yaw += cam.vy * dt; cam.pitch += cam.vp * dt;
+      const k = Math.exp(-dt * 3.5); cam.vy *= k; cam.vp *= k;
+      if (!reduce && clock - lastTouch > 7 && !menuOpen) {
+        cam.yaw += 0.011 * dt;
+        cam.pitch += (9 * D - cam.pitch) * (1 - Math.exp(-dt * 0.5));
+      }
+    }
+    cam.pitch = clamp(cam.pitch, -12 * D, 55 * D);
+  }
+
+  /* ================= menu ================= */
+  const menu = $("#menu");
+  let menuOpen = false;
+  function showPage(name) {
+    $$(".page", menu).forEach(p => { p.hidden = p.dataset.page !== name; });
+    const first = $(`.page[data-page="${name}"] .mc:not([aria-disabled])`, menu);
+    if (first && menuOpen) first.focus();
+  }
+  function openMenu() { menu.classList.add("open"); menuOpen = true; showPage("main"); touched(); hint.classList.add("gone"); }
+  function closeMenu() { menu.classList.remove("open"); menuOpen = false; menuBtn.focus(); }
+  menuBtn.addEventListener("click", () => (menuOpen ? closeMenu() : openMenu()));
+  menu.addEventListener("click", e => {
+    if (e.target === menu || e.target.classList.contains("sheet")) return closeMenu();
+    const go = e.target.closest("[data-goto]"); if (go) return showPage(go.dataset.goto);
+    if (e.target.closest("[data-close]")) return closeMenu();
+    const cyc = e.target.closest("[data-cycle]");
+    if (cyc) {
+      const key = cyc.dataset.cycle, list = CYCLES[key];
+      const next = list[(list.indexOf(settings[key] || list[0]) + 1) % list.length];
+      settings[key] = next;
+      if (key === "sky") target = next === "auto" ? SKIES[songLine(Math.max(lineAbs, 0)).sky || "stars"] : SKIES[next];
+      if (key === "style") for (const l of lines) if (l.exitAt == null) { l.style = next; if (l.mode === "sky") layoutSky(l); if (l.subEl) l.subEl.className = next + " in"; }
+      if (key === "mode") restartLine();
+      labelAll();
+    }
+  });
+  $$("[data-slide]", menu).forEach(input => input.addEventListener("input", () => {
+    settings[input.dataset.slide] = Number(input.value);
+    if (input.dataset.slide === "size") {
+      for (const l of lines) { if (l.mode === "sky") layoutSky(l); for (const w of l.words) if (w.wsize) w.wsize = w.wsize / (l.sizeWas || 1) * settings.size / 100; l.sizeWas = settings.size / 100; }
+      subs.style.setProperty("--size", settings.size / 100);
+    }
+    if (input.dataset.slide === "height") for (const l of lines) if (l.mode === "sky" && l.exitAt == null) placeSky(l);
+    if (input.dataset.slide === "opacity") subs.style.setProperty("--opacity", settings.opacity / 100);
+    labelAll();
+  }));
+  addEventListener("keydown", e => {
+    if (e.code === "ShiftRight" && !e.repeat) { e.preventDefault(); menuOpen ? closeMenu() : openMenu(); return; }
+    if (e.key === "Escape" && menuOpen) { closeMenu(); return; }
+    if (menuOpen) return;
+    const step = 4 * D;
+    if (e.key === "ArrowLeft") { cam.yaw -= step; touched(); }
+    else if (e.key === "ArrowRight") { cam.yaw += step; touched(); }
+    else if (e.key === "ArrowUp") { cam.pitch += step; touched(); }
+    else if (e.key === "ArrowDown") { cam.pitch -= step; touched(); }
+  });
+
+  /* ================= language ================= */
+  let lang = root.dataset.lang === "en" ? "en" : "de";
+  const L = () => (lang === "de" ? 0 : 1);
+  function labelAll() {
+    $$("[data-cycle]", menu).forEach(b => {
+      const key = b.dataset.cycle, n = NAMES[key], v = settings[key] || CYCLES[key][0];
+      b.textContent = `${n[lang]}: ${n[v][L()]}`;
+    });
+    $$("[data-slide]", menu).forEach(input => {
+      const key = input.dataset.slide;
+      input.nextElementSibling.textContent = NAMES[key][lang].replace("{}", settings[key]);
+      input.setAttribute("aria-label", NAMES[key][lang].replace("{}", settings[key]));
+    });
+  }
+  const SKY_CARDS = [
+    ["northern", "Nordlicht", "Northern lights"], ["stars", "Sternenmeer", "Sea of stars"], ["nebula", "Sternnebel", "Star nebula"],
+    ["lightshow", "Lichtshow", "Light show"], ["fireworks", "Feuerwerk", "Fireworks"], ["storm", "Gewitter", "Thunderstorm"],
+    ["equalizer", "Equalizer", "Equalizer"], ["retro", "Retro-Sonne", "Retro sun"], ["afterglow", "Abendrot", "Afterglow"],
+    ["petals", "Blütenregen", "Petal rain"], ["fullmoon", "Vollmond", "Full moon"], ["ringworld", "Ringplanet", "Ringed planet"],
+    ["blackhole", "Ereignishorizont", "Event horizon"], ["vinyl", "Vinyl-Mond", "Vinyl moon"], ["pastel", "Pastellmorgen", "Pastel morning"],
+    ["rainbow", "Regenbogen", "Rainbow"],
+  ];
+  const COMMANDS = [
+    ["/skylyrics settings", "Einstellungen öffnen, wie die rechte Umschalttaste", "open the settings, like Right Shift"],
+    ["/skylyrics status", "Song, Player, Position und woher der Text kommt", "song, player, position and where the lyrics come from"],
+    ["/skylyrics demo", "37 Sekunden Demo mit eigenem Text", "a 37-second demo with its own text"],
+    ["/skylyrics mode around", "am Himmel, um dich herum oder auf dem Bildschirm", "in the sky, around you or on the screen"],
+    ["/skylyrics style classic", "elegant, natürlich, Stapel oder verspielt", "elegant, natural, stacked or playful"],
+    ["/skylyrics preset party", "einen ganzen Look auf einmal – 22 Vorlagen", "a whole look at once – 22 presets"],
+    ["/skylyrics sky northern", "einer der 16 gemalten Himmel", "one of the 16 painted skies"],
+    ["/skylyrics height 16", "Höhe über dem Horizont in Grad", "height above the horizon in degrees"],
+    ["/skylyrics streamer on", "explizite Wörter verstecken", "hide explicit words"],
+    ["/skylyrics spotify connect", "optional: Musik vom Handy über dein Spotify-Konto", "optional: music from your phone through your Spotify account"],
+  ];
+  const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function setLang(next) {
+    lang = next;
+    root.lang = next; root.dataset.lang = next;
+    $$("[data-set-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.setLang === next)));
+    document.title = next === "de" ? "Lyrics in the Sky – Minecraft-Mod: Songtexte Wort für Wort am Himmel" : "Lyrics in the Sky – Minecraft mod: song lyrics word by word in the sky";
+    // Each language has its own address, so search engines can show the right one.
+    if (/^https?:$/.test(location.protocol)) {
+      const base = document.querySelector("base");
+      const home = new URL(base ? base.getAttribute("href") : "./", location.href);
+      const url = new URL(next === "en" ? "en/" : "./", home);
+      if (url.pathname !== location.pathname) history.replaceState(null, "", url.pathname + location.search + location.hash);
+    }
+    $("#cards").innerHTML = SKY_CARDS.map(([id, de, en]) => {
+      const name = next === "de" ? de : en;
+      return `<figure><img src="img/sky-${id}.webp" width="854" height="372" loading="lazy" alt="${esc(name)}"><figcaption><span>${esc(name)}</span><code>sky ${id}</code></figcaption></figure>`;
+    }).join("");
+    $("#chat").innerHTML = COMMANDS.map(([cmd, de, en]) => `<p><b>${esc(cmd)}</b> <span>– ${esc(next === "de" ? de : en)}</span></p>`).join("");
+    if (coarse) $$("#hint [data-touch]").forEach(s => { s.textContent = s.dataset.touch; });
+    labelAll();
+    restartLine();
+  }
+  // Sing the line that is playing again, in the new language or the new place.
+  function restartLine() {
+    if (!started || lineAbs < 0) return;
+    for (let i = lines.length - 1; i >= 0; i--) if (lines[i].abs === lineAbs) { if (lines[i].subEl) lines[i].subEl.remove(); lines.splice(i, 1); }
+    newLine(lineAbs, true);
+    const t = songSeconds(), line = currentLine();
+    if (line) for (const w of line.words) if (t >= w.t) w.fired = true;
+  }
+  $$("[data-set-lang]").forEach(b => b.addEventListener("click", () => setLang(b.dataset.setLang)));
+
+  /* ================= frame loop ================= */
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    vfov = (H > W ? 80 : 68) * D;
+    F = (H / 2) / Math.tan(vfov / 2);
+    for (const cv of [skyCv, nearCv]) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const gd = glState ? Math.min(dpr, 1.5) : dpr;
+    landCv.width = Math.round(W * gd); landCv.height = Math.round(H * gd);
+    basis();
+    for (const l of lines) if (l.mode === "sky") layoutSky(l);
+  }
+  addEventListener("resize", resize);
+  let last = performance.now();
+  function frame(now) {
+    const raw = Math.min(3, (now - last) / 1000), dt = Math.min(0.1, raw); last = now;
+    const clock = now / 1000;
+    updateCamera(dt, clock);
+    basis();
+    const t = started ? songSeconds() : -1;
+    if (started) updateSong(t, clock);
+    stepPalette(raw);
+    flash *= Math.exp(-raw * 5); pulse *= Math.exp(-raw * 4);
+    drawSky(clock, t);
+    drawLand(clock);
+    drawNear(t);
+    const phase = started ? ((t / SPB) % 1 + 1) % 1 : 0.5;
+    eqBars.forEach((b, i) => { b.style.height = (30 + 70 * Math.pow(1 - phase, 2) * [1, 0.6, 0.85, 0.5][i] + 12 * Math.sin(clock * 7 + i * 2)) + "%"; });
+    requestAnimationFrame(frame);
+  }
+  resize();
+  setLang(lang);
+  requestAnimationFrame(frame);
+  const fontsReady = Promise.race([
+    Promise.all([document.fonts.load('600 40px "Poppins"'), document.fonts.load('700 40px "Kalam"')]),
+    new Promise(r => setTimeout(r, 2500)),
+  ]);
+  fontsReady.then(() => {
+    // "#t=42" starts the song at that second – handy for showing one part of it.
+    const from = Number((location.hash.match(/t=(\d+(?:\.\d+)?)/) || [])[1] || 0);
+    clockBase = performance.now() / 1000 + 0.3 - from;
+    started = true;
+    setTimeout(() => { if (!hinted) hint.classList.add("gone"); }, 14000);
+  });
+  if (document.fonts) document.fonts.ready.then(() => { for (const l of lines) if (l.mode === "sky") layoutSky(l); });
+})();
+</script>
+</body>
+</html>
