@@ -8,6 +8,21 @@
   service had. Now such an answer counts as nothing for that song; after three songs in a row Deezer is not asked
   again until a day has passed or the game starts anew, and `/skylyrics status` says so ("Deezer: lyrics only with a
   subscription, next try in 23 h"). Word times already taken from Deezer stay; the other services work as before.
+- **Server channels** (test build for LennoSMP, [issue #1](https://github.com/Henner4746/lyrics-in-the-sky/issues/1)):
+  servers can talk to the mod on `lyricsinthesky:hello`, `lyricsinthesky:nowplaying` and `lyricsinthesky:event`, JSON
+  with `"v": 1`. Written up for server owners, with a small Paper plugin, in
+  [docs/server-protocol.md](docs/server-protocol.md).
+  - **Handshake:** the server says hello first, with what it wants; the mod answers with its version and what the
+    player allowed. Before a hello the mod sends nothing at all.
+  - **Asked once per server** in chat, "This server wants to see what you are listening to – [Allow] [No]"; the answer
+    is kept per server address. Until then nothing about the music goes out.
+  - **What plays** (artist, title, album, length, position, playing) on song changes, pauses, resumes and jumps, at
+    most every 3 seconds; small events when a song starts and when Hörgenau learned one. The line being sung only with
+    `/skylyrics server lyrics on`, off by default.
+  - **Karaoke:** a server can play a song for everyone; the mod finds its lyrics and shows them in the sky in sync,
+    for players who allow that server's songs.
+  - `/skylyrics server` shows the state; `allow`, `deny`, `lyrics <on|off>`, `events <allow|deny>`, `forget`, and
+    `off` to ignore every server.
 
 ## 1.4.0 – 2026-12-10
 

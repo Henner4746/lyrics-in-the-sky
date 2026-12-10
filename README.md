@@ -199,6 +199,7 @@ nothing else is contacted: no analytics, no ads, no update check.
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `github.com` (release b5454) | the speech AI program for Hörgenau, Windows build | once, when you switch Hörgenau on | nothing; the download is checked against a fixed checksum |
 | Whisper model | `huggingface.co/ggerganov/whisper.cpp` | the model *Schnell* (small) or *Genau* (large-v3-turbo, 574 MB) | once, when you switch Hörgenau on or change the model | nothing; checked against a fixed checksum |
 | Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | what plays on your account, on any device | only after you connect Spotify | the login (Authorization Code + PKCE, no client secret) and the question what is playing; scopes `user-read-currently-playing`, `user-read-playback-state` |
+| The Minecraft server you play on | its plugin channels `lyricsinthesky:*` | what you listen to, shown by the server; its karaoke songs | only on a server that says hello there, and only after you allowed it for that server; `/skylyrics server off` | the mod's version and your answers; when allowed, artist, title, album, length, position, playing or paused, a song starting, a song Hörgenau learned; the line being sung only with `/skylyrics server lyrics on` |
 
 The unofficial services are asked at most once a second each, with the mod's name as user agent, and without
 cookies or keys. A service that fails is left alone for five minutes. The extra sources that stand in are asked one
@@ -264,6 +265,12 @@ after the other, never at once.
 | `/skylyrics share <on\|off>` | Share timing corrections anonymously |
 | `/skylyrics sharelearned <on\|off>` | Share what Hörgenau learned |
 | `/skylyrics spotify <connect\|disconnect>` | Connect or disconnect the optional Spotify account |
+| `/skylyrics server` | What the server you are on may do (see [Servers](#servers-what-you-listen-to-karaoke-for-everyone)) |
+| `/skylyrics server <allow\|deny>` | Whether the server you are on may see what you listen to |
+| `/skylyrics server lyrics <on\|off>` | Also share the line being sung with allowed servers (off by default) |
+| `/skylyrics server events <allow\|deny>` | Whether the server you are on may show songs in your sky (karaoke) |
+| `/skylyrics server <on\|off>` | Let servers ask, or ignore every server and send nothing at all |
+| `/skylyrics server forget` | Forget every server's answer, so each one asks again |
 
 **Key bindings** (under *Controls → Lyrics in the Sky*): settings (**Right Shift**), and unbound by default:
 toggle lyrics, lyrics 100 ms earlier, lyrics 100 ms later. While a song with lyrics plays, the two timing keys
@@ -420,6 +427,27 @@ word. If LRCLIB gets real lines later, they replace what was learned.
   `/skylyrics hoergenau on`, or with the button the mod offers in chat when a song has no word times. A note in the
   corner tells what it is doing; while it records the playing song, the bar's icon is a red recording light.
 
+## Servers: what you listen to, karaoke for everyone
+
+*In the test build, not released yet. Nothing goes to any server until you allow it there.* A server can talk to the
+mod on three plugin channels, `lyricsinthesky:hello`, `lyricsinthesky:nowplaying` and `lyricsinthesky:event`. The mod
+stays silent until a server says hello on them; on any other server nothing changes.
+
+- **Asked once per server:** *"This server (lennosmp.de) wants to see what you are listening to – [Allow] [No]"*. The
+  answer is kept per server address. Until you click Allow, the server only learns that the mod is there.
+- **What an allowed server gets:** artist, title, album, length, position and whether the music plays, when the song
+  changes, pauses, resumes or jumps, at most every 3 seconds; and small events: a song starts, Hörgenau learned a
+  song. Never your account, your music app or any ID. In streamer mode explicit words are hidden, as on your screen.
+- **The line being sung** goes along only with `/skylyrics server lyrics on` (off by default), for all allowed servers.
+- **Karaoke:** a server can play a song for everyone. The mod finds its lyrics as for your own music and shows them in
+  the sky, in sync; the sound comes from the server. The first time, the mod asks whether that server may show songs
+  in your sky.
+- **All off:** `/skylyrics server off` ignores every server; then the mod does not even answer. `/skylyrics server`
+  shows what the server you are on may do.
+
+Server owners: the protocol with JSON examples and a small Paper plugin is in
+[docs/server-protocol.md](docs/server-protocol.md).
+
 ## Privacy and fair use
 
 - No login needed. The optional Spotify login only reads what is playing (`user-read-currently-playing`,
@@ -441,6 +469,9 @@ word. If LRCLIB gets real lines later, they replace what was learned.
   word times (song key, names, length, word times, fingerprint of the text, keyed hashes of installation ID and
   network), and the lyrics written down only of songs nobody has the text of; with "Gelerntes teilen" off nothing is
   shared.
+- Minecraft servers get nothing about your music unless they say hello on the mod's channels and you allow it for
+  that server; the line being sung needs a switch of its own. `/skylyrics server off` silences the mod towards every
+  server.
 - Not affiliated with Mojang, Microsoft, Spotify, Amazon, LRCLIB or any of the services listed under
   [Sources](#sources-everything-the-mod-talks-to).
 
