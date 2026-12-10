@@ -117,7 +117,12 @@ public record TimedWords(String source, List<Line> lines, boolean otherCut) {
             return null;
         }
         Line line = new Line(words.get(0).startMs(), words);
-        return CREDIT.matcher(line.text()).find() ? null : line;
+        return isCredit(line.text()) ? null : line;
+    }
+
+    /** Whether a line names who wrote or produced the song ("作词 : …", "Composed by: …") instead of being sung. */
+    static boolean isCredit(String text) {
+        return CREDIT.matcher(text).find();
     }
 
     private static void add(List<Word> words, long start, StringBuilder text) {

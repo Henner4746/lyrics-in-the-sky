@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 record SearchHit(String id, String title, String artist, long durationMs, String key) {
     static final long MAX_DURATION_DIFF_MS = 3_000;
     /** Other performances or arrangements, never just another cut of the same recording. */
-    private static final Pattern OTHER_TAKE = Pattern.compile(
+    static final Pattern OTHER_TAKE = Pattern.compile(
             "\\b(live|remix|re-mix|club|dub|extended|instrumental|karaoke|acoustic|unplugged|demo|a ?cappella|cover|"
                     + "sped|slowed|reverb|lullaby|session|orchestral|piano)\\b", Pattern.CASE_INSENSITIVE);
 

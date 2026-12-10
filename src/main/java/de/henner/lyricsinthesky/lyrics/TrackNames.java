@@ -70,4 +70,9 @@ final class TrackNames {
         String[] parts = ARTIST_SEPARATOR.split(artist, 2);
         return parts.length > 0 && !parts[0].isBlank() ? parts[0].trim() : artist.trim();
     }
+
+    /** Every artist named in a media session's artist field, such as "A, B & C feat. D". */
+    static List<String> artists(String artist) {
+        return Arrays.stream(ARTIST_SEPARATOR.split(artist)).map(String::trim).filter(part -> !part.isEmpty()).toList();
+    }
 }

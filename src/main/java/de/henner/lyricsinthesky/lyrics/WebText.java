@@ -13,8 +13,8 @@ import java.util.Optional;
 import java.util.StringJoiner;
 
 /**
- * The small HTTP part the word time services share: a GET with the mod's user agent and a time limit, at most one a
- * second per service, so even a quick run of songs never floods a service that serves us for free.
+ * The small HTTP part the word time services and the stand-in sources share: a GET with the mod's user agent and a time
+ * limit, at most one a second per service, so even a quick run of songs never floods a service that serves us for free.
  */
 final class WebText {
     private static final long MIN_GAP_MS = 1_000;
@@ -28,13 +28,25 @@ final class WebText {
     private long lastRequestMs;
 
     WebText(String modVersion, Duration timeout) {
-        this.userAgent = "LyricsInTheSky/" + modVersion + " (Minecraft mod; optional word times)";
+        this(modVersion, timeout, "optional word times");
+    }
+
+    /** @param purpose what the mod asks this service for, named in the user agent */
+    WebText(String modVersion, Duration timeout, String purpose) {
+        this.userAgent = "LyricsInTheSky/" + modVersion + " (Minecraft mod; " + purpose + ")";
         this.timeout = timeout;
     }
 
-    /** The body of a 200 answer, empty on 404; throws on anything else, so a busy service is asked again later. */
-    Optional<String> get(String url) throws IOException, InterruptedException {
-        return send(HttpRequest.newBuilder(URI.create(url)).GET());
+    /**
+     * The body of a 200 answer, empty on 404; throws on anything else, so a busy service is asked again later. Extra
+     * headers are given as name, value, name, value …
+     */
+    Optional<String> get(String url, String... headers) throws IOException, InterruptedException {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).GET();
+        for (int i = 0; i + 1 < headers.length; i += 2) {
+            request.header(headers[i], headers[i + 1]);
+        }
+        return send(request);
     }
 
     /** Posts JSON, with extra headers given as name, value, name, value … */
@@ -76,6 +88,11 @@ final class WebText {
         StringJoiner joined = new StringJoiner("&");
         params.forEach((key, value) -> joined.add(key + "=" + URLEncoder.encode(value, StandardCharsets.UTF_8)));
         return joined.toString();
+    }
+
+    /** One part of a URL path: spaces as {@code %20}, not {@code +} as in a query. */
+    static String pathPart(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private synchronized void waitTurn() throws InterruptedException {

@@ -57,6 +57,14 @@ public final class Lyrics {
      * such as "[Chorus]" are left out.
      */
     public static Lyrics estimated(String plain, long durationMs) {
+        return estimated(plain, durationMs, "");
+    }
+
+    /**
+     * Like {@link #estimated(String, long)}, with a second line {@code marks} kept in the LRC, such as the source the
+     * text came from.
+     */
+    static Lyrics estimated(String plain, long durationMs, String marks) {
         List<String> text = plain.lines().map(String::strip)
                 .filter(line -> !line.isEmpty() && !line.matches("[\\[(].*[\\])]"))
                 .toList();
@@ -69,6 +77,9 @@ public final class Lyrics {
         long end = Math.max(start + text.size() * 1_000L, durationMs - margin);
         long total = text.stream().mapToLong(line -> line.length() + 12).sum();
         StringBuilder lrc = new StringBuilder(ESTIMATED_MARK).append('\n');
+        if (!marks.isEmpty()) {
+            lrc.append(marks).append('\n');
+        }
         long weight = 0;
         for (String line : text) {
             lrc.append('[').append(WordTimeTransfer.stamp(start + (end - start) * weight / total)).append(']')

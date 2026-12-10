@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
 /**
  * Word times from NetEase Cloud Music, whose "YRC" lyrics time every syllable, also of many western songs. Its public
  * web API answers without an account. Optional and off by default; when on, the playing song's artist and title go to
- * music.163.com, and the length picks the right one of the songs found.
+ * music.163.com, and the length picks the right one of the songs found. Its lines with times are a stand-in source of
+ * their own ({@link #lines()}), asked only when nothing better has the song.
  */
 public final class NeteaseClient implements WordTimeSource {
     private static final String BASE = "https://music.163.com/api/";
@@ -30,7 +31,19 @@ public final class NeteaseClient implements WordTimeSource {
     /** Songs found under the same name are tried one after the other, but not endlessly. */
     private static final int TRIES = 2;
 
+    /** An answer asked for moments ago is used again: word times and lines of a song come from the same answers. */
+    private static final long REUSE_MS = 120_000;
+
     private final WebText web;
+    private final StandInSource lines = new Lines();
+    private volatile Kept<List<SearchHit>> lastSearch;
+    private volatile Kept<Optional<String>> lastLyric;
+
+    private record Kept<T>(String key, T value, long atMs) {
+        boolean fresh(String wanted) {
+            return key.equals(wanted) && System.currentTimeMillis() - atMs < REUSE_MS;
+        }
+    }
 
     public NeteaseClient(String modVersion) {
         this.web = new WebText(modVersion, Duration.ofSeconds(10));
@@ -44,11 +57,7 @@ public final class NeteaseClient implements WordTimeSource {
     @Override
     public Optional<TimedWords> find(NowPlaying track) throws IOException, InterruptedException {
         for (SearchHit hit : search(track)) {
-            Optional<String> body = web.get(BASE + "song/lyric/v1?id=" + hit.id() + "&lv=-1&yv=-1&tv=0&rv=0&kv=0");
-            if (body.isPresent()) {
-                checkCode(body.get());
-            }
-            Optional<TimedWords> words = body.flatMap(NeteaseClient::parse);
+            Optional<TimedWords> words = lyric(hit.id()).flatMap(NeteaseClient::parse);
             if (words.isPresent()) {
                 return words;
             }
@@ -56,10 +65,62 @@ public final class NeteaseClient implements WordTimeSource {
         return Optional.empty();
     }
 
-    /** NetEase's songs that are the one playing, best first; also used to find AMLL's lyrics, which go by NetEase IDs. */
+    /**
+     * NetEase's lines with times (its LRC), as a stand-in source of their own: many songs NetEase has no word times for
+     * still have lines there. On unless switched off, apart from the word times, which stay off until switched on.
+     */
+    public StandInSource lines() {
+        return lines;
+    }
+
+    private final class Lines implements StandInSource {
+        @Override
+        public String key() {
+            return "neteaselines";
+        }
+
+        @Override
+        public String name() {
+            return "NetEase";
+        }
+
+        @Override
+        public Optional<String> find(NowPlaying track) throws IOException, InterruptedException {
+            for (SearchHit hit : search(track)) {
+                Optional<String> found = lyric(hit.id()).flatMap(NeteaseClient::lineLrc)
+                        .flatMap(lrc -> StandInFinder.lines(key(), lrc, track));
+                if (found.isPresent()) {
+                    return found;
+                }
+            }
+            return Optional.empty();
+        }
+    }
+
+    /** The lyrics answer for a song: its lines, its word times where it has them, and what it says about both. */
+    private Optional<String> lyric(String id) throws IOException, InterruptedException {
+        Kept<Optional<String>> kept = lastLyric;
+        if (kept != null && kept.fresh(id)) {
+            return kept.value();
+        }
+        Optional<String> body = web.get(BASE + "song/lyric/v1?id=" + id + "&lv=-1&yv=-1&tv=0&rv=0&kv=0");
+        if (body.isPresent()) {
+            checkCode(body.get());
+        }
+        lastLyric = new Kept<>(id, body, System.currentTimeMillis());
+        return body;
+    }
+
+    /** NetEase's songs that are the one playing, best first. */
     List<SearchHit> search(NowPlaying track) throws IOException, InterruptedException {
+        String text = SearchHit.searchText(track);
+        String wanted = text + "\u0000" + track.durationMs();
+        Kept<List<SearchHit>> kept = lastSearch;
+        if (kept != null && kept.fresh(wanted)) {
+            return kept.value();
+        }
         Map<String, String> query = new LinkedHashMap<>();
-        query.put("s", SearchHit.searchText(track));
+        query.put("s", text);
         query.put("type", "1");
         query.put("limit", Integer.toString(SEARCH_RESULTS));
         Optional<String> body = web.get(BASE + "search/get?" + WebText.query(query));
@@ -67,7 +128,9 @@ public final class NeteaseClient implements WordTimeSource {
             return List.of();
         }
         checkCode(body.get());
-        return SearchHit.matching(track, hits(body.get()), TRIES);
+        List<SearchHit> matching = SearchHit.matching(track, hits(body.get()), TRIES);
+        lastSearch = new Kept<>(wanted, matching, System.currentTimeMillis());
+        return matching;
     }
 
     /**
@@ -98,6 +161,24 @@ public final class NeteaseClient implements WordTimeSource {
             hits.add(new SearchHit(song.get("id").getAsString(), text(song, "name"), artists.toString(), duration, ""));
         }
         return hits;
+    }
+
+    /**
+     * The LRC (lines) of a lyric answer, empty when NetEase marks the song as having no lyrics, as not collected yet or
+     * as instrumental ("pure music").
+     */
+    static Optional<String> lineLrc(String body) {
+        JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+        for (String flag : List.of("nolyric", "uncollected", "pureMusic")) {
+            if (root.has(flag) && root.get(flag).isJsonPrimitive() && root.get(flag).getAsBoolean()) {
+                return Optional.empty();
+            }
+        }
+        if (!root.has("lrc") || !root.get("lrc").isJsonObject()) {
+            return Optional.empty();
+        }
+        String lrc = text(root.getAsJsonObject("lrc"), "lyric");
+        return lrc.isBlank() ? Optional.empty() : Optional.of(lrc);
     }
 
     /** The YRC lyrics of a lyric answer, empty when the song has none (most have only line times). */
