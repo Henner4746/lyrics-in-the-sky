@@ -75,6 +75,9 @@ or on the screen in eleven looks.
   Lyrics do), each singer gets a color of their own, made from your palette by turning it round the color wheel; lines
   sung together keep your colors. Background vocals sung over a line show under it, smaller and fainter, word by word.
   This works in every display; lyrics without singers look as before.
+- **Translation under the line** (off until you switch it on): songs in another language get a small second line in
+  the mod's language, German songs in English and the others in German
+  ([details](#translation-under-the-line)).
 - **Now-playing bar** with the current line and the sung word highlighted, as a pill, karaoke box, plain words or
   only the title; drag it anywhere, with your size, roundness, accent color, progress line, artist and equalizer.
 - **Liquid Glass** (default): the bar and the settings as frosted glass, the world behind the settings softly
@@ -183,6 +186,7 @@ nothing else is contacted: no analytics, no ads, no update check.
 | MPRIS over D-Bus, asked with `gdbus` | the same on Linux |
 | The sound of your music app: Windows process loopback, on Linux the app's PulseAudio stream (`parec`) | only for Hörgenau, while it is on; kept in memory, briefly a file for whisper.cpp that is deleted right after |
 | `config/lyricsinthesky/lyrics` | lyrics and word times found before or preloaded, up to 4000 entries |
+| `config/lyricsinthesky/translations` | translations of songs, kept so each song is translated only once (only with the translation on) |
 | `config/lyricsinthesky/preloaded.json` | which songs were preloaded, by title, first artist and length, so they are found when your music app names them a little differently |
 
 ### Online
@@ -206,6 +210,7 @@ nothing else is contacted: no analytics, no ads, no update check.
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `github.com` (release b5454) | the speech AI program for Hörgenau, Windows build | once, when you switch Hörgenau on | nothing; the download is checked against a fixed checksum |
 | Whisper model | `huggingface.co/ggerganov/whisper.cpp` | the model *Schnell* (small) or *Genau* (large-v3-turbo, 574 MB) | once, when you switch Hörgenau on or change the model | nothing; checked against a fixed checksum |
 | Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | what plays on your account, on any device; the songs of a playlist, album or song you preload | only after you connect Spotify | the login (Authorization Code + PKCE, no client secret), the question what is playing and, when you preload, the link's ID; scopes `user-read-currently-playing`, `user-read-playback-state` |
+| [MyMemory](https://mymemory.translated.net) (Translated) | `api.mymemory.translated.net` | the translation under the line | only after you switch it on (`/skylyrics translate on`), for songs in another language than the mod's, each line once | one line of the song at a time and the two languages; no account, key or e-mail |
 | Spotify embed page | `open.spotify.com/embed` | the songs of a playlist, album or song you preload, when the Web API cannot list them | only when you preload a link | the link's ID |
 
 The unofficial services are asked at most once a second each, with the mod's name as user agent, and without
@@ -272,6 +277,7 @@ after the other, never at once.
 | `/skylyrics share <on\|off>` | Share timing corrections anonymously |
 | `/skylyrics sharelearned <on\|off>` | Share what Hörgenau learned |
 | `/skylyrics spotify <connect\|disconnect>` | Connect or disconnect the optional Spotify account |
+| `/skylyrics translate <on\|off>` | A translation under each line, into the mod's language (also `uebersetzen`; off by default) |
 | `/skylyrics preload <Spotify link>` · `preload stop` | Fetch the lyrics of a Spotify playlist, album or song ahead of time, for playing without internet; `stop` stops, `preload` alone tells how far it is (also `vorladen`) |
 
 **Key bindings** (under *Controls → Lyrics in the Sky*): settings (**Right Shift**), and unbound by default:
@@ -366,6 +372,21 @@ playlist public for a moment, or preload its songs from your own copy.
 **Names:** a playlist names its songs as Spotify does ("A, B" for two artists, the album – the embed page leaves the
 album out), while your music app may name fewer artists or another album. So the mod also notes each preloaded song by
 title, first artist and length (`config/lyricsinthesky/preloaded.json`) and finds its lyrics either way.
+
+## Translation under the line
+
+*Off until you switch it on:* page *Anzeige*, section *Unter der Zeile*, or `/skylyrics translate on`. Then songs in
+another language than the mod's get their translation as a small, faint second line under every line: with the mod in
+German, English songs (and Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean and Chinese ones) in German;
+with the mod in English, German songs and the others in English. Which language a song is in is told on your PC from
+its words and letters; songs it cannot tell, or in the mod's language, are left alone.
+
+It is off by default because it sends the song's lines to [MyMemory](https://mymemory.translated.net), a translation
+service of Translated srl, one line at a time, and Translated may keep what it gets. MyMemory needs no account or key and
+allows programs to use it this way (one sentence per request, no unusual traffic); without an account it gives about
+5000 characters a day, two or three songs. The mod counts what it sent, stops just below that and goes on the next day;
+a chorus is sent once, and every translated song is kept in `config/lyricsinthesky/translations` and never asked for
+again. When MyMemory does not answer it rests for five minutes. No Google or DeepL page is scraped.
 
 ## Wortgenau: optional unofficial services
 
@@ -464,6 +485,8 @@ word. If LRCLIB gets real lines later, they replace what was learned.
 
 - No login needed. The optional Spotify login only reads what is playing (`user-read-currently-playing`,
   `user-read-playback-state`), and the songs of a link you preload, and can be disconnected at any time.
+- The translation under the line is off until you switch it on; then the lines of songs in another language go to
+  MyMemory (Translated), one at a time, and may be kept there; no account, e-mail or ID goes with them.
 - No cookies, no analytics, no ads. The unofficial word time services are only asked when you switch them on, at
   most once a second each, with the mod's name as user agent.
 - Lookups on lrclib.net are on from the start, with a note in chat the first time; switch them off in the settings

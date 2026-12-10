@@ -22,6 +22,13 @@
   under their line, smaller and fainter and word by word, in the sky, around you, in all eleven screen looks and the
   gliding stack; in *Chat* each singer gets a side of their own. The bar takes the singer's color. Kept in the LRC on
   disk as lines older versions skip.
+- **Translation under the line** (off until switched on: page *Anzeige*, `/skylyrics uebersetzen on`, also
+  `translate`): songs in another language get a small second line in the mod's language (German songs in English,
+  English and other songs in German), in every display. The language of a song is told on the PC; translations come
+  from MyMemory (translated.net), which needs no key and allows this use, one line per request. Each song is
+  translated once (a chorus only once) and kept in `config/lyricsinthesky/translations`; the mod stays below MyMemory's
+  free 5000 characters a day and goes on the next day, and rests five minutes when MyMemory fails. The setting explains
+  why it is off: the lines go to MyMemory and may be stored there.
 
 ## 1.4.0 – 2026-12-10
 

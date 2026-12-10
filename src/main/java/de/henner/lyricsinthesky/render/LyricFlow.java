@@ -151,10 +151,16 @@ final class LyricFlow {
         }
         songPositionMs = timeline.positionMs();
         String title = timeline.title() + "\n" + subtitle;
-        if (!built || timeline.lyrics() != builtFor || !title.equals(builtTitle)) {
+        // A translation coming in, or switched on or off, changes what shows under the lines.
+        int subs = SubLines.version(timeline.lyrics(), config);
+        if (!built || timeline.lyrics() != builtFor || !title.equals(builtTitle) || subs != builtSubs) {
+            builtSubs = subs;
             build(timeline, subtitle, font, config);
         }
     }
+
+    /** What showed under the lines when the stack was laid out, see {@link SubLines#version}. */
+    private int builtSubs;
 
     /** Where the stack hangs; it keeps the last direction once it is leaving. */
     void aim(float yawDeg, float elevationDeg) {

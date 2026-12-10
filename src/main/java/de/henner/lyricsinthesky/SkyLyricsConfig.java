@@ -212,6 +212,11 @@ public final class SkyLyricsConfig {
     public Boolean lrclibAllowed = true;
     /** The one-time chat note on what is sent to lrclib.net has been shown. */
     public boolean lrclibNoticeShown = false;
+    /**
+     * A translation under each line ("Übersetzung"), into the mod's language: off unless switched on, as it sends the
+     * song's lines to MyMemory (translated.net).
+     */
+    public boolean translate = false;
     /** The {@link #WORD_SOURCES} switched on; none unless the player switched them on ("Wortgenau"). */
     public List<String> wordSources = new ArrayList<>();
     /** The {@link #EXTRA_SOURCES} the player switched off; none at first, and ones added later start switched on. */

@@ -76,6 +76,9 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
   tun das), bekommt jede Stimme eine eigene Farbe, aus deiner Palette gemacht, indem sie um den Farbkreis gedreht wird;
   gemeinsam gesungene Zeilen behalten deine Farben. Hintergrundgesang über einer Zeile steht kleiner und blasser darunter,
   Wort für Wort. Das gilt in jeder Anzeige; Songtexte ohne Sänger sehen aus wie bisher.
+- **Übersetzung unter der Zeile** (aus, bis du sie einschaltest): Songs in einer anderen Sprache bekommen eine kleine
+  zweite Zeile in der Sprache der Mod, deutsche Songs auf Englisch und die anderen auf Deutsch
+  ([mehr](#übersetzung-unter-der-zeile)).
 - **Now-Playing-Leiste** mit aktueller Zeile und markiertem Wort, als Pille, Karaoke, schlicht oder nur mit dem
   Titel; frei verschiebbar, in deiner Größe und Rundung, mit eigener Akzentfarbe, Fortschrittslinie, Künstler und
   Equalizer.
@@ -186,6 +189,7 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | MPRIS über D-Bus, abgefragt mit `gdbus` | dasselbe unter Linux |
 | Der Ton deines Musikprogramms: Windows Process Loopback, unter Linux sein PulseAudio-Kanal (`parec`) | nur für Hörgenau, solange es an ist; im Arbeitsspeicher, kurz als Datei für whisper.cpp, die gleich danach gelöscht wird |
 | `config/lyricsinthesky/lyrics` | früher gefundene oder vorgeladene Songtexte und Wortzeiten, bis zu 4000 Einträge |
+| `config/lyricsinthesky/translations` | Übersetzungen von Songs, damit jeder Song nur einmal übersetzt wird (nur mit eingeschalteter Übersetzung) |
 | `config/lyricsinthesky/preloaded.json` | welche Songs vorgeladen wurden, nach Titel, erstem Künstler und Länge, damit sie gefunden werden, wenn dein Musikprogramm sie etwas anders nennt |
 
 ### Online
@@ -209,6 +213,7 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `github.com` (Release b5454) | das Sprach-KI-Programm für Hörgenau, Windows-Build | einmal, wenn du Hörgenau einschaltest | nichts; der Download wird gegen eine feste Prüfsumme geprüft |
 | Whisper-Modell | `huggingface.co/ggerganov/whisper.cpp` | das Modell *Schnell* (small) oder *Genau* (large-v3-turbo, 574 MB) | einmal, wenn du Hörgenau einschaltest oder das Modell wechselst | nichts; gegen eine feste Prüfsumme geprüft |
 | Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | was auf deinem Konto läuft, auf jedem Gerät; die Songs einer Playlist, eines Albums oder Songs, die du vorlädst | nur, wenn du Spotify verbunden hast | die Anmeldung (Authorization Code + PKCE, kein Client-Secret), die Frage, was gerade läuft, und beim Vorladen die ID des Links; Rechte `user-read-currently-playing`, `user-read-playback-state` |
+| [MyMemory](https://mymemory.translated.net) (Translated) | `api.mymemory.translated.net` | die Übersetzung unter der Zeile | erst, wenn du sie einschaltest (`/skylyrics uebersetzen on`), für Songs in anderer Sprache als der der Mod, jede Zeile einmal | eine Zeile des Songs nach der anderen und die beiden Sprachen; kein Konto, kein Schlüssel, keine E-Mail |
 | Spotify-Einbettungsseite | `open.spotify.com/embed` | die Songs einer Playlist, eines Albums oder Songs, die du vorlädst, wenn die Web API sie nicht auflisten kann | nur, wenn du einen Link vorlädst | die ID des Links |
 
 Die inoffiziellen Dienste werden jeder höchstens einmal pro Sekunde gefragt, mit dem Namen der Mod als User-Agent,
@@ -275,6 +280,7 @@ einspringen, werden nacheinander gefragt, nie gleichzeitig.
 | `/skylyrics share <on\|off>` | Timing-Korrekturen anonym teilen |
 | `/skylyrics sharelearned <on\|off>` | teilen, was Hörgenau gelernt hat |
 | `/skylyrics spotify <connect\|disconnect>` | optionales Spotify-Konto verbinden oder trennen |
+| `/skylyrics uebersetzen <on\|off>` | eine Übersetzung unter jeder Zeile, in die Sprache der Mod (auch `translate`; standardmäßig aus) |
 | `/skylyrics vorladen <Spotify-Link>` · `vorladen stop` | die Songtexte einer Spotify-Playlist, eines Albums oder Songs vorab holen, für unterwegs ohne Internet; `stop` bricht ab, `vorladen` allein sagt, wie weit es ist (auch `preload`) |
 
 **Tasten** (unter *Steuerung → Lyrics in the Sky*): Einstellungen (**rechte Umschalttaste**), dazu
@@ -377,6 +383,23 @@ lässt das Album weg), dein Musikprogramm nennt vielleicht weniger Künstler ode
 die Mod jeden vorgeladenen Song auch nach Titel, erstem Künstler und Länge (`config/lyricsinthesky/preloaded.json`)
 und findet seine Songtexte so oder so.
 
+## Übersetzung unter der Zeile
+
+*Aus, bis du sie einschaltest:* Seite *Anzeige*, Abschnitt *Unter der Zeile*, oder `/skylyrics uebersetzen on`. Dann
+bekommen Songs in einer anderen Sprache als der der Mod ihre Übersetzung als kleine, blasse zweite Zeile unter jeder
+Zeile: Spricht die Mod Deutsch, englische Songs (und spanische, französische, italienische, portugiesische,
+niederländische, japanische, koreanische und chinesische) auf Deutsch; spricht sie Englisch, deutsche Songs und die
+anderen auf Englisch. In welcher Sprache ein Song ist, erkennt die Mod auf deinem PC an seinen Wörtern und Schriftzeichen;
+Songs, bei denen sie es nicht sagen kann oder die in ihrer Sprache sind, bleiben, wie sie sind.
+
+Sie ist aus, weil sie die Zeilen des Songs an [MyMemory](https://mymemory.translated.net) schickt, einen
+Übersetzungsdienst von Translated srl, eine Zeile nach der anderen, und Translated darf behalten, was es bekommt.
+MyMemory braucht kein Konto und keinen Schlüssel und erlaubt Programmen diese Nutzung (ein Satz pro Anfrage, kein
+ungewöhnlicher Verkehr); ohne Konto gibt es etwa 5000 Zeichen am Tag her, zwei bis drei Songs. Die Mod zählt mit, hört
+knapp darunter auf und macht am nächsten Tag weiter; ein Refrain geht nur einmal raus, und jeder übersetzte Song bleibt
+in `config/lyricsinthesky/translations` und wird nie wieder gefragt. Antwortet MyMemory nicht, wartet die Mod fünf
+Minuten. Keine Seite von Google oder DeepL wird ausgelesen.
+
 ## Wortgenau: optionale inoffizielle Dienste
 
 LRCLIB hat meist nur Zeiten für ganze Zeilen; die Wörter dazwischen werden geschätzt. „Wortgenau“ fragt Dienste, die
@@ -478,6 +501,9 @@ Gelernte.
 - Keine Anmeldung nötig. Der optionale Spotify-Login liest nur, was gerade läuft
   (`user-read-currently-playing`, `user-read-playback-state`), und die Songs eines Links, den du vorlädst, und lässt
   sich jederzeit trennen.
+- Die Übersetzung unter der Zeile ist aus, bis du sie einschaltest; dann gehen die Zeilen von Songs in anderer Sprache
+  an MyMemory (Translated), eine nach der anderen, und können dort bleiben; kein Konto, keine E-Mail, keine Kennung
+  geht mit.
 - Keine Cookies, keine Statistik, keine Werbung. Die inoffiziellen Wortzeit-Dienste werden nur gefragt, wenn du sie
   einschaltest, jeder höchstens einmal pro Sekunde und mit dem Namen der Mod als User-Agent.
 - Abfragen bei lrclib.net sind von Anfang an an, beim ersten Mal mit Hinweis im Chat; abschalten in den Einstellungen

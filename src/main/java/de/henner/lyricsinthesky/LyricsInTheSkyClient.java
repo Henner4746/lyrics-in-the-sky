@@ -24,11 +24,13 @@ import de.henner.lyricsinthesky.lyrics.DeezerClient;
 import de.henner.lyricsinthesky.lyrics.KugouClient;
 import de.henner.lyricsinthesky.lyrics.LyricsOvhClient;
 import de.henner.lyricsinthesky.lyrics.LyricsPlusClient;
+import de.henner.lyricsinthesky.lyrics.MyMemoryClient;
 import de.henner.lyricsinthesky.lyrics.NeteaseClient;
 import de.henner.lyricsinthesky.lyrics.PreloadIndex;
 import de.henner.lyricsinthesky.lyrics.QqMusicClient;
 import de.henner.lyricsinthesky.lyrics.StandInFinder;
 import de.henner.lyricsinthesky.lyrics.SyncLrcClient;
+import de.henner.lyricsinthesky.lyrics.Translations;
 import de.henner.lyricsinthesky.lyrics.WordTimeFinder;
 import de.henner.lyricsinthesky.nowplaying.NowPlayingSource;
 import de.henner.lyricsinthesky.nowplaying.PreferredNowPlayingSource;
@@ -36,6 +38,7 @@ import de.henner.lyricsinthesky.render.GlyphWarmup;
 import de.henner.lyricsinthesky.render.NowPlayingHud;
 import de.henner.lyricsinthesky.render.ScreenLyrics;
 import de.henner.lyricsinthesky.render.SkyLyricsRenderer;
+import de.henner.lyricsinthesky.render.SubLines;
 import de.henner.lyricsinthesky.spotify.SpotifyAccount;
 import de.henner.lyricsinthesky.spotify.SpotifyNowPlayingSource;
 import de.henner.lyricsinthesky.spotify.SpotifyTracks;
@@ -91,6 +94,39 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
     /** "Playlist vorladen"; {@code null} until the client is initialized. */
     public static Preloader preloader() {
         return preloader;
+    }
+
+    private static Translations translations;
+
+    /** What the translation under the lines does now, in the player's language. */
+    public static String translationStatus() {
+        Translations.Status status = translations.status();
+        int limit = Translations.Status.dailyChars();
+        return switch (status.kind()) {
+            case OFF -> Lang.of("Aus", "Off");
+            case READY -> Lang.f("An · heute %d von %d Zeichen", "On · today %d of %d characters", status.chars(), limit);
+            case WORKING -> Lang.f("Übersetze: %d von %d Zeilen · heute %d von %d Zeichen",
+                    "Translating: %d of %d lines · today %d of %d characters", status.done(), status.lines(),
+                    status.chars(), limit);
+            case RESTING -> Lang.of("MyMemory antwortet nicht, neuer Versuch in ein paar Minuten",
+                    "MyMemory does not answer, trying again in a few minutes");
+            case USED_UP -> Lang.f("Für heute aufgebraucht (%d Zeichen), morgen geht es weiter",
+                    "Used up for today (%d characters), it goes on tomorrow", limit);
+        };
+    }
+
+    /**
+     * Switches the translation under the lines; switching it on says what is sent where. Shown at once where a line is
+     * laid out anew.
+     */
+    public static void setTranslate(SkyLyricsConfig settings, boolean on) {
+        boolean was = settings.translate;
+        settings.translate = on;
+        if (on && !was) {
+            tell(Lang.t("Übersetzung ist an. Die Zeilen von Songs in anderer Sprache gehen an MyMemory (translated.net), "
+                    + "eine Zeile nach der anderen; dort können sie gespeichert werden. Ohne Konto reicht es für etwa zwei "
+                    + "bis drei Songs am Tag, Übersetztes bleibt auf deinem PC."));
+        }
     }
 
     @Override
@@ -153,6 +189,10 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         // Only the player's own sound when Windows can tell it apart: no voice chat, videos or game sounds in it.
         hoergenau.recordFrom(source::localPlayer);
         controller.shareLearnedWith(shared);
+        // A translation under the lines, off unless switched on: the lines go to MyMemory, the result stays on this PC.
+        translations = new Translations(configDir.resolve(MOD_ID).resolve("translations"), new MyMemoryClient(version),
+                () -> config.translate, () -> Lang.english() ? "en" : "de");
+        SubLines.translateWith(translations);
         // "Playlist vorladen": the lyrics of a whole playlist fetched ahead of time, for playing without internet.
         PreloadIndex preloads = new PreloadIndex(configDir.resolve(MOD_ID).resolve("preloaded.json"));
         controller.rememberPreloadsIn(preloads);
@@ -498,9 +538,11 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                             + "barsize <0.75-1.5>, barbg <0-1>, barround <0-1>, glow <0-2>, "
                             + "lrclib <on|off>, wortgenau <on|off>, source <deezer|lyricsplus|netease|kugou> <on|off>, "
                             + "spotify <connect|disconnect>, language <auto|de|en>, sky <name|off>, "
-                            + Lang.of("vorladen <Spotify-Link|stop>", "preload <Spotify link|stop>")))
+                            + Lang.of("vorladen <Spotify-Link|stop>", "preload <Spotify link|stop>")
+                            + Lang.of(", uebersetzen <on|off>", ", translate <on|off>")))
                     .then(ClientCommands.literal("status").executes(context ->
-                            reply(context, controller.status() + " | " + spotify.statusText())))
+                            reply(context, controller.status() + " | " + spotify.statusText() + (config.translate
+                                    ? " | " + Lang.of("Übersetzung: ", "Translation: ") + translationStatus() : ""))))
                     .then(ClientCommands.literal("language")
                             .then(language("auto"))
                             .then(language("de"))
@@ -610,6 +652,8 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                         controller.refreshWordTimes();
                     }, "Wortzeiten von LyricsPlus"))
                     .then(sources())
+                    .then(toggle("translate", LyricsInTheSkyClient::setTranslate, "Übersetzung unter der Zeile"))
+                    .then(toggle("uebersetzen", LyricsInTheSkyClient::setTranslate, "Übersetzung unter der Zeile"))
                     .then(preload("vorladen"))
                     .then(preload("preload"));
             dispatcher.register(root);

@@ -236,7 +236,16 @@ public final class GlassMenuScreen extends Screen {
                 new Toggle("Mitdrehen", "Die Texte drehen sich mit deinem Blick", c -> c.followAlong, (c, on) -> c.followAlong = on).when(c -> !"screen".equals(c.mode)),
                 new Section("Song"),
                 new Toggle("Songtitel", "Titel und Künstler, wenn ein Song beginnt", c -> c.showTitleCard,
-                        (c, on) -> c.showTitleCard = on));
+                        (c, on) -> c.showTitleCard = on),
+                new Section("Unter der Zeile"),
+                new Toggle("Übersetzung", "Aus, bis du sie einschaltest: schickt Zeilen an MyMemory", c -> c.translate,
+                        LyricsInTheSkyClient::setTranslate),
+                new Info("Übersetzt", LyricsInTheSkyClient::translationStatus).when(c -> c.translate),
+                new Explain("Warum aus?", "Die Übersetzung schickt die Zeilen jedes Songs in einer anderen Sprache an "
+                        + "MyMemory (translated.net), eine nach der anderen, und dort können sie gespeichert werden. "
+                        + "Darum ist sie aus, bis du sie einschaltest. Übersetzt wird in die Sprache der Mod, Deutsch oder "
+                        + "Englisch. Ohne Konto reicht MyMemory für etwa zwei bis drei Songs am Tag; was übersetzt ist, "
+                        + "bleibt auf deinem PC und wird nie wieder gefragt."));
     }
 
     private List<Row> lookRows() {
