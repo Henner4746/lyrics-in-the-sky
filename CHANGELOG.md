@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Preload a playlist** (*Playlist vorladen*): paste a Spotify playlist, album or song link on the new page
+  *Vorladen* or use `/skylyrics vorladen <link>` (also `preload`), and the mod fetches the lyrics of every song ahead
+  of time, so they show later without internet. Each song goes through the same lookup as when it plays (same sources,
+  order and checks, word times included), one song at a time with a pause; when LRCLIB is busy it waits as for a song
+  playing, and it stops when LRCLIB stays unreachable. A toast counts the songs, a summary tells how many got word
+  times, lines, only the text or nothing; `/skylyrics vorladen stop` stops.
+  - The song list comes from the Spotify Web API when Spotify is connected (albums, songs and your own playlists in
+    full, no new permission needed), otherwise from Spotify's public embed page, which shows at most the first 100
+    songs of a public playlist; the mod says so when a list may have been cut.
+  - Preloaded songs are found also when the music app names them a little differently (another album, fewer
+    artists): by title, first artist and length, kept in `config/lyricsinthesky/preloaded.json`.
+- **Without a connection** a song now also shows the lines of an extra source or a text without times found before
+  (LRCLIB's text is kept on disk for that), not only LRCLIB's lines and word times.
+- The lyrics kept on disk have room for 4000 entries instead of 1000.
+
 ## 1.4.0 – 2026-12-10
 
 More songs get lyrics with times: new sources step in where LRCLIB has nothing better.

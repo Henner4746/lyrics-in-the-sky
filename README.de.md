@@ -96,6 +96,8 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
   Konsole oder einem anderen Spotify-Connect-Gerät.
 - **Streamer-Modus** versteckt explizite Wörter in Songtexten, Titeln und Künstlern.
 - **Songtexte bleiben auf deinem PC**, damit ein schon gehörter Song sie auch hat, wenn ein Dienst nicht antwortet.
+- **Playlist vorladen** für unterwegs: Link einer Spotify-Playlist, eines Albums oder Songs einfügen, und die Mod holt
+  die Songtexte aller Songs vorab, damit sie ohne Internet laufen ([mehr](#playlist-vorladen-songtexte-ohne-internet)).
 
 <table>
 <tr>
@@ -179,7 +181,8 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | Windows-Mediensitzung (SMTC), gelesen von einem PowerShell-Skript aus der Mod | Titel, Künstler, Album, Länge und Position dessen, was unter Windows läuft |
 | MPRIS über D-Bus, abgefragt mit `gdbus` | dasselbe unter Linux |
 | Der Ton deines Musikprogramms: Windows Process Loopback, unter Linux sein PulseAudio-Kanal (`parec`) | nur für Hörgenau, solange es an ist; im Arbeitsspeicher, kurz als Datei für whisper.cpp, die gleich danach gelöscht wird |
-| `config/lyricsinthesky/lyrics` | früher gefundene Songtexte und Wortzeiten, bis zu 1000 Songs |
+| `config/lyricsinthesky/lyrics` | früher gefundene oder vorgeladene Songtexte und Wortzeiten, bis zu 4000 Einträge |
+| `config/lyricsinthesky/preloaded.json` | welche Songs vorgeladen wurden, nach Titel, erstem Künstler und Länge, damit sie gefunden werden, wenn dein Musikprogramm sie etwas anders nennt |
 
 ### Online
 
@@ -201,7 +204,8 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | Musikkataloge | `api.deezer.com/search`, `itunes.apple.com/search` | ob etwas ein Song ist (kein Livestream, Video oder Podcast) | nur mit Hörgenau, bei Songs, deren Text niemand hat | Künstler und Titel |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `github.com` (Release b5454) | das Sprach-KI-Programm für Hörgenau, Windows-Build | einmal, wenn du Hörgenau einschaltest | nichts; der Download wird gegen eine feste Prüfsumme geprüft |
 | Whisper-Modell | `huggingface.co/ggerganov/whisper.cpp` | das Modell *Schnell* (small) oder *Genau* (large-v3-turbo, 574 MB) | einmal, wenn du Hörgenau einschaltest oder das Modell wechselst | nichts; gegen eine feste Prüfsumme geprüft |
-| Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | was auf deinem Konto läuft, auf jedem Gerät | nur, wenn du Spotify verbunden hast | die Anmeldung (Authorization Code + PKCE, kein Client-Secret) und die Frage, was gerade läuft; Rechte `user-read-currently-playing`, `user-read-playback-state` |
+| Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | was auf deinem Konto läuft, auf jedem Gerät; die Songs einer Playlist, eines Albums oder Songs, die du vorlädst | nur, wenn du Spotify verbunden hast | die Anmeldung (Authorization Code + PKCE, kein Client-Secret), die Frage, was gerade läuft, und beim Vorladen die ID des Links; Rechte `user-read-currently-playing`, `user-read-playback-state` |
+| Spotify-Einbettungsseite | `open.spotify.com/embed` | die Songs einer Playlist, eines Albums oder Songs, die du vorlädst, wenn die Web API sie nicht auflisten kann | nur, wenn du einen Link vorlädst | die ID des Links |
 
 Die inoffiziellen Dienste werden jeder höchstens einmal pro Sekunde gefragt, mit dem Namen der Mod als User-Agent,
 ohne Cookies oder Schlüssel. Ein Dienst, der nicht antwortet, hat fünf Minuten Pause. Die weiteren Quellen, die
@@ -267,6 +271,7 @@ einspringen, werden nacheinander gefragt, nie gleichzeitig.
 | `/skylyrics share <on\|off>` | Timing-Korrekturen anonym teilen |
 | `/skylyrics sharelearned <on\|off>` | teilen, was Hörgenau gelernt hat |
 | `/skylyrics spotify <connect\|disconnect>` | optionales Spotify-Konto verbinden oder trennen |
+| `/skylyrics vorladen <Spotify-Link>` · `vorladen stop` | die Songtexte einer Spotify-Playlist, eines Albums oder Songs vorab holen, für unterwegs ohne Internet; `stop` bricht ab, `vorladen` allein sagt, wie weit es ist (auch `preload`) |
 
 **Tasten** (unter *Steuerung → Lyrics in the Sky*): Einstellungen (**rechte Umschalttaste**), dazu
 standardmäßig unbelegt: Lyrics ein/aus, Lyrics 100 ms früher, Lyrics 100 ms später. Läuft ein Song mit
@@ -291,8 +296,9 @@ flowchart LR
 ```
 
 - **Songtexte** kommen von [LRCLIB](https://lrclib.net), einer freien Datenbank für synchrone Lyrics. Gefundene
-  Songtexte bleiben in `config/lyricsinthesky/lyrics` (bis zu 1000 Songs), damit ein schon gehörter Song sie auch
-  hat, wenn LRCLIB gerade nicht antwortet. Findet die genaue Abfrage nichts, versucht die Mod den Titel ohne
+  Songtexte bleiben in `config/lyricsinthesky/lyrics` (bis zu 4000 Einträge), damit ein schon gehörter Song sie auch
+  hat, wenn LRCLIB gerade nicht antwortet: LRCLIBs Zeilen mit Zeiten, Wortzeiten und was eine weitere Quelle oder
+  LRCLIBs Text ohne Zeiten gebracht hat. Findet die genaue Abfrage nichts, versucht die Mod den Titel ohne
   Versionszusatz („- Remastered 2009“, „(Single Mix)“), dann eine freie Suche. Hat LRCLIB nur den Text ohne Zeiten,
   wird er über den Song verteilt (markiert mit „≈“). Hat LRCLIB nichts, springen die
   [weiteren Quellen](#weitere-quellen-wo-lrclib-nicht-reicht) ein.
@@ -333,6 +339,38 @@ Was eine weitere Quelle gefunden hat, liegt getrennt von den Songtexten von LRCL
 wieder zuerst gefragt und übernimmt, sobald es den Song hat. `/skylyrics status` nennt die Quelle. QQ Music und
 NetEase sind inoffizielle Schnittstellen („Grauzone“) wie die Dienste hinter Wortgenau; sie können sich jederzeit
 ändern oder wegfallen.
+
+## Playlist vorladen: Songtexte ohne Internet
+
+Im Zug oder im Flugzeug gibt es oft kein Internet und dann für noch nie gespielte Songs keine Songtexte. Auf der Seite
+*Vorladen* in den Einstellungen oder mit `/skylyrics vorladen <Link>` holt die Mod die Songtexte einer ganzen Playlist
+vorab:
+
+1. In Spotify bei einer Playlist, einem Album oder einem Song *Teilen › Link kopieren*.
+2. Auf der Seite *Vorladen* auf **Einfügen** klicken (der Link kommt aus der Zwischenablage) oder im Chat
+   `/skylyrics vorladen https://open.spotify.com/playlist/…` eingeben.
+3. Oben rechts zählt ein Hinweis die Songs mit; am Ende sagt eine Zusammenfassung, wie viele Wortzeiten, Zeilen, nur
+   den Text oder nichts bekommen haben. `/skylyrics vorladen stop` bricht ab; was schon geladen ist, bleibt.
+
+Jeder Song geht durch dieselbe Suche wie beim Abspielen: erst LRCLIB, dann die Wortzeit-Dienste, die du an hast, die
+weiteren Quellen und der Text ohne Zeiten, mit denselben Prüfungen, und Wortzeiten von den Diensten, wo sie passen.
+Alles landet in `config/lyricsinthesky/lyrics`, auch über einen Neustart hinweg. Ohne Verbindung zeigt ein
+vorgeladener Song, was gefunden wurde: LRCLIBs Zeilen und Wortzeiten wie immer, und jetzt auch die Zeilen einer
+weiteren Quelle oder einen Text ohne Zeiten. Die Mod geht dabei schonend mit den Quellen um: ein Song nach dem anderen
+mit Pause dazwischen; antwortet LRCLIB gerade nicht, wartet sie so lange wie bei einem laufenden Song (5 s, dann
+15 s), und bleibt LRCLIB weg, hört sie auf, statt weiter zu drängeln.
+
+**Woher die Songliste kommt:** Mit verbundenem Spotify listet Spotifys Web API Alben und Songs ganz auf, und deine
+eigenen Playlists (eine App im Entwicklungsmodus wie die der Mod bekommt seit Februar 2026 von anderen Playlists keine
+Songs mehr); der Login braucht dafür kein weiteres Recht. Sonst, und bei Playlists anderer, liest die Mod Spotifys
+öffentliche Einbettungsseite des Links, die **höchstens die ersten 100 Songs** einer öffentlichen Playlist zeigt;
+könnte eine Liste länger sein, sagt die Mod es. Private Playlists lassen sich ohne ein weiteres Recht, das die Mod
+nicht verlangt, nicht lesen: stell die Playlist kurz auf öffentlich.
+
+**Namen:** Eine Playlist nennt ihre Songs wie Spotify („A, B“ bei zwei Künstlern, das Album – die Einbettungsseite
+lässt das Album weg), dein Musikprogramm nennt vielleicht weniger Künstler oder ein anderes Album. Deshalb merkt sich
+die Mod jeden vorgeladenen Song auch nach Titel, erstem Künstler und Länge (`config/lyricsinthesky/preloaded.json`)
+und findet seine Songtexte so oder so.
 
 ## Wortgenau: optionale inoffizielle Dienste
 
@@ -433,7 +471,8 @@ Gelernte.
 ## Datenschutz und faire Nutzung
 
 - Keine Anmeldung nötig. Der optionale Spotify-Login liest nur, was gerade läuft
-  (`user-read-currently-playing`, `user-read-playback-state`), und lässt sich jederzeit trennen.
+  (`user-read-currently-playing`, `user-read-playback-state`), und die Songs eines Links, den du vorlädst, und lässt
+  sich jederzeit trennen.
 - Keine Cookies, keine Statistik, keine Werbung. Die inoffiziellen Wortzeit-Dienste werden nur gefragt, wenn du sie
   einschaltest, jeder höchstens einmal pro Sekunde und mit dem Namen der Mod als User-Agent.
 - Abfragen bei lrclib.net sind von Anfang an an, beim ersten Mal mit Hinweis im Chat; abschalten in den Einstellungen
@@ -446,8 +485,9 @@ Gelernte.
   wird er trotzdem, mit den Prüfsummen der Songs. Der Tracker speichert pro Korrektur nur die Song-Prüfsumme, die
   Millisekunden (bei einer Hörgenau-Messung auch, wie viele Wörter sie gepaart hat und wie eng), gesalzene
   Prüfsummen deiner Installations-Kennung und deines Netzes, keine IP-Adressen und kein Zugriffsprotokoll.
-- Lyrics werden beim Abspielen geholt; gefundene bleiben auf deinem PC in `config/lyricsinthesky/lyrics`,
-  den Ordner kannst du jederzeit löschen. Die Mod liefert keine Songtexte mit. Von Songs, die Hörgenau bei Spielern
+- Lyrics werden beim Abspielen geholt oder vorab für eine Playlist, die du vorlädst; gefundene bleiben auf deinem PC
+  in `config/lyricsinthesky/lyrics`, den Ordner kannst du jederzeit löschen. Beim Vorladen bekommt Spotify nur die ID
+  des Links und die Songtext-Quellen dasselbe wie beim Abspielen, ein Song nach dem anderen. Die Mod liefert keine Songtexte mit. Von Songs, die Hörgenau bei Spielern
   gelernt hat, speichert der Tracker die Wortzeiten (Song-Prüfsumme, Namen, Länge, Wortzeiten, Fingerabdruck des
   Textes, gesalzene Prüfsummen von Installations-Kennung und Netz) und das Abgeschriebene nur bei Songs, deren Text
   niemand hat; mit „Gelerntes teilen“ aus wird nichts geteilt.
@@ -466,6 +506,8 @@ Gelernte.
 - Die eingebaute Spotify-App ist im Entwicklungsmodus: Außer ihrem Besitzer können sich nur fünf eingetragene
   Personen verbinden. Alle anderen brauchen ihre eigene Spotify-Entwickler-App (siehe oben).
 - Livestreams und Videos ohne bekannte Länge bekommen keine Lyrics.
+- Vorladen liest von einer Playlist, die nicht deine ist, höchstens die ersten 100 Songs (mehr zeigt Spotifys
+  Einbettungsseite nicht), und keine privaten Playlists.
 - Mit Shaderpack (Iris) wird der Text über das fertige Bild des Packs gezeichnet: Hügel, Bäume und Wände
   verdecken ihn weiter, die eigenen Wolken des Packs nicht. Die gemalten Himmel weichen dem eigenen Himmel des Packs.
   Getestet mit Complementary Reimagined.

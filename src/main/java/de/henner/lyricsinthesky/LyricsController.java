@@ -7,6 +7,7 @@ import de.henner.lyricsinthesky.lyrics.LrclibClient;
 import de.henner.lyricsinthesky.lyrics.Lyrics;
 import de.henner.lyricsinthesky.lyrics.LyricsCache;
 import de.henner.lyricsinthesky.lyrics.LyricsPlusClient;
+import de.henner.lyricsinthesky.lyrics.PreloadIndex;
 import de.henner.lyricsinthesky.lyrics.SongId;
 import de.henner.lyricsinthesky.lyrics.Spelling;
 import de.henner.lyricsinthesky.lyrics.StandInFinder;
@@ -247,83 +248,216 @@ public final class LyricsController {
         return Math.min(delay, MAX_RETRY_MS);
     }
 
+    /**
+     * What the lookup chain found for a song.
+     *
+     * @param how    where it came from, for the log
+     * @param refine LRCLIB's lines (or kept ones), on which word times from the services may still go
+     */
+    private record Resolved(Optional<Lyrics> lyrics, LookupState state, String how, boolean refine) {
+        static Resolved found(Lyrics lyrics, String how) {
+            return new Resolved(Optional.of(lyrics), LookupState.FOUND, how, false);
+        }
+    }
+
     private void lookup(String key, NowPlaying now, int failuresBefore) {
-        Optional<Lyrics> kept = saved.get(key);
+        // Lyrics fetched ahead of time from a playlist may be kept under the names the playlist gave the song.
+        String disk = diskKey(key, now);
+        Optional<Lyrics> kept = saved.get(disk);
         // Lyrics learned by listening are kept only until LRCLIB has lines for the song; so LRCLIB is asked again.
         boolean learned = kept.isPresent() && Hoergenau.learned(kept.get());
         if (kept.isPresent() && !learned) {
             cache.put(key, new CacheEntry(kept, stateOf(kept), System.currentTimeMillis()));
-            LOGGER.info("Lyrics for '{}' by '{}': {} (saved)", now.title(), now.artist(), stateOf(kept));
-            refine(key, now, kept.get());
+            LOGGER.info("Lyrics for '{}' by '{}': {} (saved{})", now.title(), now.artist(), stateOf(kept),
+                    disk.equals(key) ? "" : ", preloaded");
+            refine(key, disk, now, kept.get());
             return;
         }
         try {
-            LrclibClient.Lookup lookup = lrclib.lookup(now);
-            Optional<Lyrics> lyrics = lookup.synced();
-            lyrics.ifPresent(found -> saved.put(key, found));
-            if (lyrics.isEmpty() && learned) {
-                cache.put(key, new CacheEntry(kept, LookupState.FOUND, System.currentTimeMillis()));
-                LOGGER.info("Lyrics for '{}' by '{}': FOUND (learned by Hoergenau)", now.title(), now.artist());
-                return;
+            Resolved resolved = resolve(key, disk, now, kept, learned);
+            cache.put(key, new CacheEntry(resolved.lyrics(), resolved.state(), System.currentTimeMillis()));
+            LOGGER.info("Lyrics for '{}' by '{}': {}{}", now.title(), now.artist(), resolved.state(), resolved.how());
+            if (resolved.refine()) {
+                resolved.lyrics().ifPresent(found -> refine(key, disk, now, found));
             }
-            if (lyrics.isEmpty()) {
-                Optional<Lyrics> standIn = standIn(key, now);
-                if (standIn.isPresent()) {
-                    cache.put(key, new CacheEntry(standIn, LookupState.FOUND, System.currentTimeMillis()));
-                    LOGGER.info("Lyrics for '{}' by '{}': FOUND (word time service, LRCLIB has none)", now.title(), now.artist());
-                    return;
-                }
-                // Another player may have learned the song by listening: its word times, put on LRCLIB's text here, run
-                // it word by word without listening again. Kept like lyrics learned here, so LRCLIB's lines still
-                // replace it once they exist.
-                Optional<Lyrics> learnedElsewhere = sharedLearned(key, lookup.plain().orElse(null), now.durationMs());
-                if (learnedElsewhere.isPresent()) {
-                    cache.put(key, new CacheEntry(learnedElsewhere, LookupState.FOUND, System.currentTimeMillis()));
-                    LOGGER.info("Lyrics for '{}' by '{}': FOUND (learned by another player)", now.title(), now.artist());
-                    return;
-                }
-                // Then lines with times from the extra sources (QQ Music, NetEase): nothing with word times has the song.
-                Optional<Lyrics> lines = extraStandIn(standInLines, key + "\u0000lines-standin", now);
-                if (lines.isPresent()) {
-                    cache.put(key, new CacheEntry(lines, LookupState.FOUND, System.currentTimeMillis()));
-                    LOGGER.info("Lyrics for '{}' by '{}': FOUND (lines from an extra source, LRCLIB has none)", now.title(),
-                            now.artist());
-                    return;
-                }
-                // Last: the text without times, spread over the song, LRCLIB's or else an extra source's. LRCLIB's is
-                // not kept on disk, so timed lyrics that turn up later on LRCLIB are found next time.
-                Optional<Lyrics> rough = lookup.plain().map(text -> Lyrics.estimated(text, now.durationMs()))
-                        .filter(found -> !found.isEmpty());
-                if (rough.isEmpty()) {
-                    rough = extraStandIn(standInText, key + "\u0000text-standin", now);
-                }
-                if (rough.isPresent()) {
-                    cache.put(key, new CacheEntry(rough, LookupState.FOUND, System.currentTimeMillis()));
-                    LOGGER.info("Lyrics for '{}' by '{}': FOUND (text without times, spread over the song)", now.title(),
-                            now.artist());
-                    return;
-                }
-            }
-            cache.put(key, new CacheEntry(lyrics, stateOf(lyrics), System.currentTimeMillis()));
-            LOGGER.info("Lyrics for '{}' by '{}': {}", now.title(), now.artist(), stateOf(lyrics));
-            lyrics.ifPresent(found -> refine(key, now, found));
         } catch (Exception e) {
             int failures = failuresBefore + 1;
-            if (learned) {
-                cache.put(key, new CacheEntry(kept, LookupState.FOUND, System.currentTimeMillis()));
-                return;
-            }
-            // LRCLIB busy or unreachable: with word time services on, theirs show right away instead of after the retry.
-            Optional<Lyrics> standIn = standIn(key, now);
-            if (standIn.isPresent()) {
-                cache.put(key, new CacheEntry(standIn, LookupState.FOUND, System.currentTimeMillis()));
-                LOGGER.warn("Lyrics lookup for '{}' failed ({}), a word time service stands in", now.title(), e.toString());
+            Optional<Resolved> instead = unreachable(disk, now, kept, learned);
+            if (instead.isPresent()) {
+                cache.put(key, new CacheEntry(instead.get().lyrics(), LookupState.FOUND, System.currentTimeMillis()));
+                if (!learned) {
+                    LOGGER.warn("Lyrics lookup for '{}' failed ({}),{}", now.title(), e.toString(), instead.get().how());
+                }
                 return;
             }
             cache.put(key, new CacheEntry(Optional.empty(), LookupState.ERROR, System.currentTimeMillis(), failures));
             LOGGER.warn("Lyrics lookup for '{}' failed ({}. time, next try in {} s): {}", now.title(), failures,
                     retryDelayMs(failures) / 1000, e.toString());
         }
+    }
+
+    /** LRCLIB's text without times, kept as it came. */
+    private static final String PLAIN = "\u0000plain";
+    private static final String LINES_STAND_IN = "\u0000lines-standin";
+    private static final String TEXT_STAND_IN = "\u0000text-standin";
+
+    /**
+     * The lookup chain after the lyrics kept on disk: LRCLIB's timed lines, then the word time services standing in,
+     * what another player learned by listening, lines from the extra sources, and last the text without times. Throws
+     * when LRCLIB cannot be asked, so the song is asked again later.
+     *
+     * @param key     the song as the player's app names it, which other players share learned songs under
+     * @param disk    the key the song's lyrics are kept under: {@code key}, or where a preload kept them
+     * @param kept    lyrics kept for the song, which are only ever learned ones here
+     * @param learned whether {@code kept} was learned by listening; they stay when LRCLIB has no lines
+     */
+    private Resolved resolve(String key, String disk, NowPlaying now, Optional<Lyrics> kept, boolean learned)
+            throws Exception {
+        LrclibClient.Lookup lookup = lrclib.lookup(now);
+        Optional<Lyrics> lyrics = lookup.synced();
+        if (lyrics.isPresent()) {
+            saved.put(disk, lyrics.get());
+            return new Resolved(lyrics, stateOf(lyrics), "", true);
+        }
+        if (learned) {
+            return Resolved.found(kept.get(), " (learned by Hoergenau)");
+        }
+        // LRCLIB's text without times is kept too, so it still shows without a connection. LRCLIB is asked first every
+        // time all the same, so timed lyrics that turn up there later are found.
+        lookup.plain().ifPresent(text -> saved.write(disk + PLAIN, text));
+        Optional<Lyrics> standIn = standIn(disk, now);
+        if (standIn.isPresent()) {
+            return Resolved.found(standIn.get(), " (word time service, LRCLIB has none)");
+        }
+        // Another player may have learned the song by listening: its word times, put on LRCLIB's text here, run it word
+        // by word without listening again. Kept like lyrics learned here, so LRCLIB's lines still replace it once they
+        // exist.
+        Optional<Lyrics> learnedElsewhere = sharedLearned(key, disk, lookup.plain().orElse(null), now.durationMs());
+        if (learnedElsewhere.isPresent()) {
+            return Resolved.found(learnedElsewhere.get(), " (learned by another player)");
+        }
+        // Then lines with times from the extra sources (QQ Music, NetEase): nothing with word times has the song.
+        Optional<Lyrics> lines = extraStandIn(standInLines, disk + LINES_STAND_IN, now);
+        if (lines.isPresent()) {
+            return Resolved.found(lines.get(), " (lines from an extra source, LRCLIB has none)");
+        }
+        // Last: the text without times, spread over the song, LRCLIB's or else an extra source's.
+        Optional<Lyrics> rough = lookup.plain().map(text -> Lyrics.estimated(text, now.durationMs()))
+                .filter(found -> !found.isEmpty());
+        if (rough.isEmpty()) {
+            rough = extraStandIn(standInText, disk + TEXT_STAND_IN, now);
+        }
+        if (rough.isPresent()) {
+            return Resolved.found(rough.get(), " (text without times, spread over the song)");
+        }
+        return new Resolved(Optional.empty(), LookupState.NOT_FOUND, "", false);
+    }
+
+    /**
+     * What shows when LRCLIB cannot be reached (busy, or no connection at all): learned lyrics, the word time services
+     * standing in, then whatever the chain found before and kept on disk, such as the songs of a preloaded playlist, so
+     * they still have lyrics without internet.
+     */
+    private Optional<Resolved> unreachable(String disk, NowPlaying now, Optional<Lyrics> kept, boolean learned) {
+        if (learned) {
+            return Optional.of(Resolved.found(kept.get(), " learned by Hoergenau"));
+        }
+        // With word time services on, theirs show right away instead of after the retry.
+        Optional<Lyrics> standIn = standIn(disk, now);
+        if (standIn.isPresent()) {
+            return Optional.of(Resolved.found(standIn.get(), " a word time service stands in"));
+        }
+        Optional<Lyrics> lines = keptStandIn(disk + LINES_STAND_IN);
+        if (lines.isPresent()) {
+            return Optional.of(Resolved.found(lines.get(), " kept lines from an extra source show"));
+        }
+        Optional<Lyrics> rough = saved.read(disk + PLAIN).map(text -> Lyrics.estimated(text, now.durationMs()))
+                .filter(found -> !found.isEmpty()).or(() -> keptStandIn(disk + TEXT_STAND_IN));
+        return rough.map(found -> Resolved.found(found, " the kept text without times shows"));
+    }
+
+    /** What an extra source found before, as kept on disk, if that source is still switched on; nothing is asked. */
+    private Optional<Lyrics> keptStandIn(String savedKey) {
+        return saved.read(savedKey).flatMap(known -> StandInFinder.sourceOf(known)
+                .filter(config::extraSource)
+                .map(from -> Lyrics.parseLrc(known))
+                .filter(found -> !found.isEmpty()));
+    }
+
+    /**
+     * Where the lyrics of the song playing are kept: under its own names, or, when nothing is kept there and a playlist
+     * with the song was preloaded, under the names the playlist gave it.
+     */
+    private String diskKey(String key, NowPlaying now) {
+        PreloadIndex index = preloaded;
+        if (index == null || saved.read(key).isPresent()) {
+            return key;
+        }
+        return index.keyFor(now).orElse(key);
+    }
+
+    /** Songs whose lyrics were fetched ahead of time from a playlist; null until set. */
+    private volatile PreloadIndex preloaded;
+
+    public void rememberPreloadsIn(PreloadIndex index) {
+        this.preloaded = index;
+    }
+
+    /** How a preloaded song turned out, for the summary at the end. */
+    public enum Preloaded { WORD_TIMES, LINES, TEXT, INSTRUMENTAL, NOTHING }
+
+    /**
+     * Fetches the lyrics of a song that is not playing, so it has them later without internet: the same sources in the
+     * same order with the same checks as when it plays, word times from the services included, all kept on disk. Waits
+     * for the answers; throws when LRCLIB cannot be reached, so the caller can wait and try again.
+     */
+    public Preloaded preload(NowPlaying track) throws Exception {
+        String key = key(track);
+        PreloadIndex index = preloaded;
+        if (index != null) {
+            index.remember(track, key);
+        }
+        Optional<Lyrics> kept = saved.get(key);
+        boolean learned = kept.isPresent() && Hoergenau.learned(kept.get());
+        Optional<Lyrics> found = kept;
+        boolean refinable = true;
+        if (kept.isEmpty() || learned) {
+            Resolved resolved = resolve(key, key, track, kept, learned);
+            found = resolved.lyrics();
+            refinable = resolved.refine();
+        }
+        if (found.isPresent() && refinable && refinable(found.get())) {
+            try {
+                Optional<Lyrics> better = wordTimed(key, track, found.get());
+                if (better.isPresent()) {
+                    found = better;
+                }
+            } catch (Exception e) {
+                // Not kept as "nothing fitting": a busy service is asked again when the song plays.
+                LOGGER.info("Word times for '{}' failed while preloading: {}", track.title(), e.toString());
+            }
+        }
+        // The song playing now, if it is this one and found nothing before, is looked up again with what is kept now.
+        cache.computeIfPresent(key, (k, entry) -> entry.lyrics().isEmpty() && entry.state() != LookupState.SEARCHING
+                ? null : entry);
+        return kindOf(found);
+    }
+
+    static Preloaded kindOf(Optional<Lyrics> found) {
+        if (found.isEmpty()) {
+            return Preloaded.NOTHING;
+        }
+        Lyrics lyrics = found.get();
+        if (lyrics.isInstrumental()) {
+            return Preloaded.INSTRUMENTAL;
+        }
+        if (lyrics.isEmpty()) {
+            return Preloaded.NOTHING;
+        }
+        if (lyrics.hasWordTiming()) {
+            return Preloaded.WORD_TIMES;
+        }
+        return lyrics.isEstimated() ? Preloaded.TEXT : Preloaded.LINES;
     }
 
     /** Songs other players learned by listening, from the tracker; null until set. */
@@ -333,14 +467,14 @@ public final class LyricsController {
         this.shared = shared;
     }
 
-    private Optional<Lyrics> sharedLearned(String key, String text, long durationMs) {
+    private Optional<Lyrics> sharedLearned(String key, String disk, String text, long durationMs) {
         SharedLearned from = shared;
         if (from == null) {
             return Optional.empty();
         }
         // With lrclib.net's text the shared word times go on it; without, what another player wrote down as heard.
         Optional<String> lrc = from.fetch(key, text == null ? null : Lyrics.estimated(text, durationMs));
-        lrc.ifPresent(found -> saved.write(key, found));
+        lrc.ifPresent(found -> saved.write(disk, found));
         return lrc.map(Lyrics::parseLrc);
     }
 
@@ -437,13 +571,13 @@ public final class LyricsController {
      * of the same recording in the background and swaps them in while the song plays. The lyrics shown meanwhile are
      * LRCLIB's, with estimated word times.
      */
-    private void refine(String key, NowPlaying now, Lyrics found) {
-        if (enabledSources().isEmpty() || found.isInstrumental() || found.hasWordTiming()) {
+    private void refine(String key, String disk, NowPlaying now, Lyrics found) {
+        if (!refinable(found)) {
             return;
         }
         wordTimes.submit(() -> {
             try {
-                wordTimed(key, now, found).ifPresent(better -> cache.computeIfPresent(key, (k, entry) ->
+                wordTimed(disk, now, found).ifPresent(better -> cache.computeIfPresent(key, (k, entry) ->
                         entry.lyrics().orElse(null) == found
                                 ? new CacheEntry(Optional.of(better), LookupState.FOUND, entry.createdAtMs())
                                 : entry));
@@ -452,6 +586,11 @@ public final class LyricsController {
                 LOGGER.info("Word times for '{}' failed: {}", now.title(), e.toString());
             }
         });
+    }
+
+    /** Whether word times from the services may still go on these lyrics. */
+    private boolean refinable(Lyrics found) {
+        return !enabledSources().isEmpty() && !found.isInstrumental() && !found.hasWordTiming();
     }
 
     private Optional<Lyrics> wordTimed(String key, NowPlaying now, Lyrics found) throws InterruptedException {

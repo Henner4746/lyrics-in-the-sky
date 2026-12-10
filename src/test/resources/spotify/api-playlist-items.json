@@ -1,0 +1,47 @@
+{
+  "href": "https://api.spotify.com/v1/playlists/1a2B3c4D5e6F7g8H9i0JkL/items?offset=0&limit=50",
+  "limit": 50,
+  "next": "https://api.spotify.com/v1/playlists/1a2B3c4D5e6F7g8H9i0JkL/items?offset=50&limit=50",
+  "offset": 0,
+  "previous": null,
+  "total": 52,
+  "items": [
+    {
+      "added_at": "2026-11-02T10:00:00Z",
+      "is_local": false,
+      "item": {
+        "type": "track",
+        "name": "Lanterns",
+        "duration_ms": 160000,
+        "album": {"name": "Hills at Night", "type": "album"},
+        "artists": [{"name": "The Made Up Band", "type": "artist"}]
+      }
+    },
+    {
+      "added_at": "2026-11-02T10:01:00Z",
+      "is_local": false,
+      "track": {
+        "type": "track",
+        "name": "Paper Boats (feat. Someone Else)",
+        "duration_ms": 201500,
+        "album": {"name": "Hills at Night"},
+        "artists": [{"name": "The Made Up Band"}, {"name": "Someone Else"}]
+      }
+    },
+    {
+      "added_at": "2026-11-02T10:02:00Z",
+      "is_local": false,
+      "item": {
+        "type": "episode",
+        "name": "A Podcast Episode",
+        "duration_ms": 1800000,
+        "show": {"name": "Some Show"}
+      }
+    },
+    {
+      "added_at": "2026-11-02T10:03:00Z",
+      "is_local": false,
+      "item": null
+    }
+  ]
+}

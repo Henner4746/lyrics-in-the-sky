@@ -3,6 +3,7 @@ package de.henner.lyricsinthesky.gui;
 import de.henner.lyricsinthesky.Lang;
 import de.henner.lyricsinthesky.LyricsController;
 import de.henner.lyricsinthesky.LyricsInTheSkyClient;
+import de.henner.lyricsinthesky.Preloader;
 import de.henner.lyricsinthesky.SkyLyricsConfig;
 import de.henner.lyricsinthesky.WordSourceInfo;
 import de.henner.lyricsinthesky.hoergenau.Hoergenau;
@@ -180,6 +181,8 @@ public final class GlassMenuScreen extends Screen {
                 this::hoergenauRows, c -> c.hoergenau, (c, on) -> LyricsInTheSkyClient.setHoergenau(c, on)));
         categories.add(new Category("spotify", "♫", "Spotify", "Musik vom Handy, Tablet oder Lautsprecher", 7, false,
                 this::spotifyRows, null, null));
+        categories.add(new Category("preload", "⇩", "Vorladen", "Songtexte einer Playlist für unterwegs", 12, false,
+                this::preloadRows, null, null));
         categories.add(new Category("streamer", "✪", "Streamer", "Schimpfwörter als „F***“ zeigen", 8, false,
                 this::streamerRows, c -> c.streamerMode, (c, on) -> LyricsInTheSkyClient.setStreamerMode(c, on)));
         categories.add(new Category("menu", "⚙", "Menü", "Sprache und Aussehen dieses Menüs", 9, false, this::menuRows, null,
@@ -527,6 +530,35 @@ public final class GlassMenuScreen extends Screen {
                 }, () -> !spotify.isConnected(), c -> c.spotifyClientId = SkyLyricsConfig.builtInSpotifyClientId()),
                 new Action("App anlegen", "Öffnet Spotifys Seite für Entwickler", () -> "Öffnen",
                         () -> Browser.open(SpotifyAccount.DASHBOARD_URL), () -> true, null));
+    }
+
+    /** What the last click on "Einfügen" said when no run started (no Spotify link, lyrics off); else null. */
+    private String preloadNote;
+
+    private List<Row> preloadRows() {
+        Preloader preloader = LyricsInTheSkyClient.preloader();
+        return List.of(
+                new Explain("So geht's", "Kopiere in Spotify bei einer Playlist, einem Album oder Song „Teilen › Link "
+                        + "kopieren“ und klick hier auf „Einfügen“. Die Mod holt die Songtexte aller Songs nacheinander und "
+                        + "hebt sie auf: Später laufen sie auch ohne Internet, im Zug oder im Flugzeug."),
+                new Section("Playlist"),
+                new Action("Spotify-Link", "Aus der Zwischenablage: Playlist, Album oder Song",
+                        () -> preloader.running() ? "Läuft …" : "Einfügen", () -> {
+                            String reply = preloader.start(minecraft.keyboardHandler.getClipboard());
+                            preloadNote = preloader.running() ? null : reply;
+                        }, () -> !preloader.running(), null),
+                new Info("Stand", () -> preloadNote != null ? preloadNote : preloader.statusText()),
+                new Action("Abbrechen", "Was schon geladen ist, bleibt", () -> "Abbrechen", preloader::stop,
+                        preloader::running, null),
+                new Section("Gut zu wissen"),
+                new Explain("Wie viele Songs", "Ohne Spotify-Verbindung liest die Mod Spotifys öffentliche Seite der "
+                        + "Playlist: nur öffentliche Playlists und höchstens die ersten 100 Songs; wenn es mehr sein "
+                        + "könnten, sagt sie es. Mit verbundenem Spotify kommen Alben und deine eigenen Playlists ganz."),
+                new Explain("Was gesendet wird", "An Spotify nur der Link. An lrclib.net und die Quellen, die du an hast, "
+                        + "Titel, Künstler, Album und Länge jedes Songs, genau wie beim Abspielen: ein Song nach dem "
+                        + "anderen, mit Pause dazwischen."),
+                new Explain("Wo es bleibt", "Auf deinem PC in config/lyricsinthesky/lyrics, auch nach einem Neustart. "
+                        + "Platz ist für einige Playlists; die am längsten nicht gespielten Songs machen zuerst Platz."));
     }
 
     private List<Row> streamerRows() {

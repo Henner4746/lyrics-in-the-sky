@@ -94,6 +94,8 @@ or on the screen in eleven looks.
   other Spotify Connect device.
 - **Streamer mode** hides explicit words in lyrics, titles and artists.
 - **Lyrics kept on your PC**, so a song heard before still has them when a service is offline.
+- **Preload a playlist** for the road: paste a Spotify playlist, album or song link and the mod fetches the lyrics of
+  every song ahead of time, so they show without internet ([details](#preload-a-playlist-lyrics-without-internet)).
 
 <table>
 <tr>
@@ -176,7 +178,8 @@ nothing else is contacted: no analytics, no ads, no update check.
 | Windows media session (SMTC), read by a PowerShell script bundled in the mod | title, artist, album, length and position of what plays on Windows |
 | MPRIS over D-Bus, asked with `gdbus` | the same on Linux |
 | The sound of your music app: Windows process loopback, on Linux the app's PulseAudio stream (`parec`) | only for Hörgenau, while it is on; kept in memory, briefly a file for whisper.cpp that is deleted right after |
-| `config/lyricsinthesky/lyrics` | lyrics and word times found before, up to 1000 songs |
+| `config/lyricsinthesky/lyrics` | lyrics and word times found before or preloaded, up to 4000 entries |
+| `config/lyricsinthesky/preloaded.json` | which songs were preloaded, by title, first artist and length, so they are found when your music app names them a little differently |
 
 ### Online
 
@@ -198,7 +201,8 @@ nothing else is contacted: no analytics, no ads, no update check.
 | Music catalogs | `api.deezer.com/search`, `itunes.apple.com/search` | whether something is a song (no livestream, video or podcast) | only with Hörgenau on, for songs nobody has the text of | artist and title |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `github.com` (release b5454) | the speech AI program for Hörgenau, Windows build | once, when you switch Hörgenau on | nothing; the download is checked against a fixed checksum |
 | Whisper model | `huggingface.co/ggerganov/whisper.cpp` | the model *Schnell* (small) or *Genau* (large-v3-turbo, 574 MB) | once, when you switch Hörgenau on or change the model | nothing; checked against a fixed checksum |
-| Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | what plays on your account, on any device | only after you connect Spotify | the login (Authorization Code + PKCE, no client secret) and the question what is playing; scopes `user-read-currently-playing`, `user-read-playback-state` |
+| Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | what plays on your account, on any device; the songs of a playlist, album or song you preload | only after you connect Spotify | the login (Authorization Code + PKCE, no client secret), the question what is playing and, when you preload, the link's ID; scopes `user-read-currently-playing`, `user-read-playback-state` |
+| Spotify embed page | `open.spotify.com/embed` | the songs of a playlist, album or song you preload, when the Web API cannot list them | only when you preload a link | the link's ID |
 
 The unofficial services are asked at most once a second each, with the mod's name as user agent, and without
 cookies or keys. A service that fails is left alone for five minutes. The extra sources that stand in are asked one
@@ -264,6 +268,7 @@ after the other, never at once.
 | `/skylyrics share <on\|off>` | Share timing corrections anonymously |
 | `/skylyrics sharelearned <on\|off>` | Share what Hörgenau learned |
 | `/skylyrics spotify <connect\|disconnect>` | Connect or disconnect the optional Spotify account |
+| `/skylyrics preload <Spotify link>` · `preload stop` | Fetch the lyrics of a Spotify playlist, album or song ahead of time, for playing without internet; `stop` stops, `preload` alone tells how far it is (also `vorladen`) |
 
 **Key bindings** (under *Controls → Lyrics in the Sky*): settings (**Right Shift**), and unbound by default:
 toggle lyrics, lyrics 100 ms earlier, lyrics 100 ms later. While a song with lyrics plays, the two timing keys
@@ -288,8 +293,8 @@ flowchart LR
 ```
 
 - **Lyrics** come from [LRCLIB](https://lrclib.net), a free database of synced lyrics. Lyrics that were found are
-  kept in `config/lyricsinthesky/lyrics` (up to 1000 songs), so a song heard before still has them when LRCLIB is
-  busy or offline. When the exact lookup finds nothing, the mod tries the title without version notes ("- Remastered
+  kept in `config/lyricsinthesky/lyrics` (up to 4000 entries), so a song heard before still has them when LRCLIB is
+  busy or offline: LRCLIB's timed lines, word times, and what an extra source or LRCLIB's text without times gave. When the exact lookup finds nothing, the mod tries the title without version notes ("- Remastered
   2009", "(Single Mix)"), then a free search. If LRCLIB only has the text without times, it is spread over the song
   (marked "≈"). Where LRCLIB has nothing, the [extra sources](#more-sources-where-lrclib-falls-short) stand in.
 - **Timing per song:** a song whose lyrics run early or late can be corrected on its own. These corrections are
@@ -326,6 +331,36 @@ service; they only fill gaps, in this order:
 What an extra source found is kept apart from LRCLIB's lyrics, so LRCLIB is asked first again next time and takes over
 once it has the song. `/skylyrics status` names the source. QQ Music and NetEase are unofficial interfaces ("grey
 area") like the services behind Wortgenau; they can change or disappear any day.
+
+## Preload a playlist: lyrics without internet
+
+On a train or a plane there is often no internet, and then no lyrics for songs never played before. On the page
+*Vorladen* in the settings, or with `/skylyrics preload <link>`, the mod fetches the lyrics of a whole playlist ahead of
+time:
+
+1. In Spotify, use *Share › Copy link* on a playlist, an album or a song.
+2. Click **Einfügen** on the page *Vorladen* (it takes the link from the clipboard), or type
+   `/skylyrics preload https://open.spotify.com/playlist/…` in chat.
+3. A note at the top right counts the songs; at the end a summary tells how many got word times, lines, only the text
+   or nothing. `/skylyrics preload stop` stops; what was loaded stays.
+
+Every song goes through the same lookup as when it plays: LRCLIB first, then the word time services you switched on,
+the extra sources and the text without times, with the same checks, and word times from the services where they fit.
+Everything lands in `config/lyricsinthesky/lyrics`, also after a restart. Without a connection a preloaded song shows
+what was found: LRCLIB's lines and word times as always, and now also the lines of an extra source or a text without
+times. The mod is polite to the sources: one song at a time with a pause in between, and when LRCLIB is busy it waits
+as long as for a song playing (5 s, then 15 s); if LRCLIB stays unreachable the run stops instead of insisting.
+
+**Where the song list comes from:** with Spotify connected, Spotify's Web API lists albums and songs in full, and your
+own playlists (an app in development mode, like the mod's, gets the songs of no other playlists since February 2026);
+the login needs no further permission. Otherwise, and for other people's playlists, the mod reads Spotify's public
+embed page of the link, which lists **at most the first 100 songs** of a public playlist; when a list could be longer,
+the mod says so. Private playlists cannot be read without a further permission the mod does not ask for: make the
+playlist public for a moment, or preload its songs from your own copy.
+
+**Names:** a playlist names its songs as Spotify does ("A, B" for two artists, the album – the embed page leaves the
+album out), while your music app may name fewer artists or another album. So the mod also notes each preloaded song by
+title, first artist and length (`config/lyricsinthesky/preloaded.json`) and finds its lyrics either way.
 
 ## Wortgenau: optional unofficial services
 
@@ -423,7 +458,7 @@ word. If LRCLIB gets real lines later, they replace what was learned.
 ## Privacy and fair use
 
 - No login needed. The optional Spotify login only reads what is playing (`user-read-currently-playing`,
-  `user-read-playback-state`) and can be disconnected at any time.
+  `user-read-playback-state`), and the songs of a link you preload, and can be disconnected at any time.
 - No cookies, no analytics, no ads. The unofficial word time services are only asked when you switch them on, at
   most once a second each, with the mod's name as user agent.
 - Lookups on lrclib.net are on from the start, with a note in chat the first time; switch them off in the settings
@@ -436,8 +471,9 @@ word. If LRCLIB gets real lines later, they replace what was learned.
   asks it about songs, with their hashes. The tracker keeps per correction only the song hash, the milliseconds
   (for one Hörgenau measured, also how many words it paired and how close), keyed hashes of your installation ID
   and network, no IP addresses and no access log.
-- Lyrics are fetched while playing; the ones found stay on your PC in `config/lyricsinthesky/lyrics`, which
-  you can delete at any time. The mod ships no lyrics. Of songs players' Hörgenau learned, the tracker keeps the
+- Lyrics are fetched while playing, or ahead of time for a playlist you preload; the ones found stay on your PC in
+  `config/lyricsinthesky/lyrics`, which you can delete at any time. Preloading sends Spotify only the link's ID and the
+  lyrics sources what they get when a song plays, one song at a time. The mod ships no lyrics. Of songs players' Hörgenau learned, the tracker keeps the
   word times (song key, names, length, word times, fingerprint of the text, keyed hashes of installation ID and
   network), and the lyrics written down only of songs nobody has the text of; with "Gelerntes teilen" off nothing is
   shared.
@@ -455,6 +491,8 @@ word. If LRCLIB gets real lines later, they replace what was learned.
 - The built-in Spotify app is in development mode: besides its owner only five added people can connect.
   Everyone else needs their own Spotify developer app (see above).
 - Livestreams and videos without a known length get no lyrics.
+- Preloading reads at most the first 100 songs of a playlist that is not your own (Spotify's embed page shows no more),
+  and no private playlists.
 - With a shader pack (Iris) the text is drawn on top of the pack's finished image: hills, trees and walls
   still hide it, the pack's own clouds do not. The painted skies give way to the pack's own sky. Tested with
   Complementary Reimagined.

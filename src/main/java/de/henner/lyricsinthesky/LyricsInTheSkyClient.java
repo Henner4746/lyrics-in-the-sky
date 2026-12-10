@@ -3,6 +3,7 @@ package de.henner.lyricsinthesky;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import de.henner.lyricsinthesky.dev.LiveTest;
@@ -24,6 +25,7 @@ import de.henner.lyricsinthesky.lyrics.KugouClient;
 import de.henner.lyricsinthesky.lyrics.LyricsOvhClient;
 import de.henner.lyricsinthesky.lyrics.LyricsPlusClient;
 import de.henner.lyricsinthesky.lyrics.NeteaseClient;
+import de.henner.lyricsinthesky.lyrics.PreloadIndex;
 import de.henner.lyricsinthesky.lyrics.QqMusicClient;
 import de.henner.lyricsinthesky.lyrics.StandInFinder;
 import de.henner.lyricsinthesky.lyrics.SyncLrcClient;
@@ -36,6 +38,7 @@ import de.henner.lyricsinthesky.render.ScreenLyrics;
 import de.henner.lyricsinthesky.render.SkyLyricsRenderer;
 import de.henner.lyricsinthesky.spotify.SpotifyAccount;
 import de.henner.lyricsinthesky.spotify.SpotifyNowPlayingSource;
+import de.henner.lyricsinthesky.spotify.SpotifyTracks;
 import de.henner.lyricsinthesky.timing.SongTimings;
 import de.henner.lyricsinthesky.timing.TimingTracker;
 import java.nio.file.Path;
@@ -72,6 +75,7 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
     private static LyricsController controller;
     private static SkyLyricsConfig config;
     private static SpotifyAccount spotify;
+    private static Preloader preloader;
     private static KeyMapping settingsKey;
     private static KeyMapping toggleKey;
     private static KeyMapping earlierKey;
@@ -82,6 +86,11 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
     /** {@code null} until the client is initialized. */
     public static LyricsController controller() {
         return controller;
+    }
+
+    /** "Playlist vorladen"; {@code null} until the client is initialized. */
+    public static Preloader preloader() {
+        return preloader;
     }
 
     @Override
@@ -144,6 +153,21 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         // Only the player's own sound when Windows can tell it apart: no voice chat, videos or game sounds in it.
         hoergenau.recordFrom(source::localPlayer);
         controller.shareLearnedWith(shared);
+        // "Playlist vorladen": the lyrics of a whole playlist fetched ahead of time, for playing without internet.
+        PreloadIndex preloads = new PreloadIndex(configDir.resolve(MOD_ID).resolve("preloaded.json"));
+        controller.rememberPreloadsIn(preloads);
+        preloader = new Preloader(controller, new SpotifyTracks(spotify, version), preloads, new Preloader.Notifier() {
+            @Override
+            public void progress(String title, String detail) {
+                toast(PRELOAD_TOAST, title, detail);
+            }
+
+            @Override
+            public void finished(String brief, String message, boolean ok) {
+                toast(PRELOAD_TOAST, ok ? "Vorladen fertig" : "Vorladen", brief);
+                tell(message);
+            }
+        });
 
         // Started on the first world join rather than at launch: nothing to show in menus, and it keeps the
         // helper process out of the busy resource-loading phase.
@@ -395,11 +419,17 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
 
     /** Hoergenau's notes share one toast, so a new one replaces the last instead of piling up. */
     private static final SystemToast.SystemToastId HOERGENAU_TOAST = new SystemToast.SystemToastId(6_000L);
+    /** The preload's progress, one toast that counts up song by song and then shows the outcome. */
+    private static final SystemToast.SystemToastId PRELOAD_TOAST = new SystemToast.SystemToastId(8_000L);
 
     /** A short note in the top corner, from any thread. */
     private static void toast(String title, String detail) {
+        toast(HOERGENAU_TOAST, title, detail);
+    }
+
+    private static void toast(SystemToast.SystemToastId id, String title, String detail) {
         Minecraft client = Minecraft.getInstance();
-        client.execute(() -> SystemToast.addOrUpdate(client.gui.toastManager(), HOERGENAU_TOAST,
+        client.execute(() -> SystemToast.addOrUpdate(client.gui.toastManager(), id,
                 Component.literal(Lang.t(title)), Component.literal(Lang.t(detail))));
     }
 
@@ -467,7 +497,8 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                             + "bar <pill|karaoke|plain|title>, barpos <top|bottom>, theme <classic|glass>, "
                             + "barsize <0.75-1.5>, barbg <0-1>, barround <0-1>, glow <0-2>, "
                             + "lrclib <on|off>, wortgenau <on|off>, source <deezer|lyricsplus|netease|kugou> <on|off>, "
-                            + "spotify <connect|disconnect>, language <auto|de|en>, sky <name|off>"))
+                            + "spotify <connect|disconnect>, language <auto|de|en>, sky <name|off>, "
+                            + Lang.of("vorladen <Spotify-Link|stop>", "preload <Spotify link|stop>")))
                     .then(ClientCommands.literal("status").executes(context ->
                             reply(context, controller.status() + " | " + spotify.statusText())))
                     .then(ClientCommands.literal("language")
@@ -578,9 +609,28 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                         c.setWordSource("lyricsplus", value);
                         controller.refreshWordTimes();
                     }, "Wortzeiten von LyricsPlus"))
-                    .then(sources());
+                    .then(sources())
+                    .then(preload("vorladen"))
+                    .then(preload("preload"));
             dispatcher.register(root);
         });
+    }
+
+    /**
+     * {@code vorladen <link>} (or {@code preload}): the lyrics of a Spotify playlist, album or song fetched ahead of time;
+     * {@code vorladen stop} stops, {@code vorladen} alone tells how far it is.
+     */
+    private static LiteralArgumentBuilder<FabricClientCommandSource> preload(String name) {
+        return ClientCommands.literal(name)
+                .executes(context -> reply(context, preloader.statusText() + " " + Lang.of(
+                        "Vorladen: /skylyrics vorladen <Spotify-Link>, abbrechen: /skylyrics vorladen stop",
+                        "Preload: /skylyrics preload <Spotify link>, stop: /skylyrics preload stop")))
+                .then(ClientCommands.literal("stop").executes(context -> reply(context, preloader.stop()
+                        ? Lang.of("Vorladen wird abgebrochen; was schon geladen ist, bleibt.",
+                                "Preloading stops; what is loaded stays.")
+                        : Lang.of("Gerade wird nichts vorgeladen.", "Nothing is being preloaded."))))
+                .then(ClientCommands.argument("link", StringArgumentType.greedyString())
+                        .executes(context -> reply(context, preloader.start(StringArgumentType.getString(context, "link")))));
     }
 
     /** {@code source <name> <on|off>}: one word time service or extra source at a time. */
