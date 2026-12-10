@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -375,6 +376,18 @@ public final class SkyLyricsConfig {
      * the login uses PKCE, so no client secret is involved.
      */
     public String spotifyClientId = "";
+    /**
+     * Servers may talk to the mod on its plugin channels ({@code lyricsinthesky:hello} and the others): a server that
+     * says hello is answered, and the player is asked once whether it may see what they listen to. Off, every server's
+     * hello is ignored and nothing at all is sent to any server.
+     */
+    public boolean serverChannels = true;
+    /** On servers allowed to see what plays: the line being sung goes with it too. Off unless switched on. */
+    public boolean serverShareLyrics = false;
+    /** Per server address: whether it may see what the player listens to. Servers never answered are missing. */
+    public Map<String, Boolean> serverShare = new LinkedHashMap<>();
+    /** Per server address: whether it may show its songs in the player's sky (karaoke events). */
+    public Map<String, Boolean> serverEvents = new LinkedHashMap<>();
 
     private transient Path file;
 
@@ -540,6 +553,21 @@ public final class SkyLyricsConfig {
         wordSources = new ArrayList<>(WORD_SOURCES.stream().filter(sources::contains).toList());
         Set<String> off = new LinkedHashSet<>(extraSourcesOff == null ? List.of() : extraSourcesOff);
         extraSourcesOff = new ArrayList<>(EXTRA_SOURCES.stream().filter(off::contains).toList());
+        serverShare = answers(serverShare);
+        serverEvents = answers(serverEvents);
+    }
+
+    /** The answers per server as saved, without entries a hand-edited file left empty. */
+    private static Map<String, Boolean> answers(Map<String, Boolean> saved) {
+        Map<String, Boolean> answers = new LinkedHashMap<>();
+        if (saved != null) {
+            saved.forEach((server, allowed) -> {
+                if (server != null && !server.isBlank() && allowed != null) {
+                    answers.put(server, allowed);
+                }
+            });
+        }
+        return answers;
     }
 
     private static float within(float value, float min, float max, float fallback) {

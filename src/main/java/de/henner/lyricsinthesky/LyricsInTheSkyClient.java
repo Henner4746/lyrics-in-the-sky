@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import de.henner.lyricsinthesky.channels.ServerChannels;
 import de.henner.lyricsinthesky.dev.LiveTest;
 import de.henner.lyricsinthesky.dev.SelfTest;
 import de.henner.lyricsinthesky.dev.Showcase;
@@ -72,6 +73,7 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
     private static LyricsController controller;
     private static SkyLyricsConfig config;
     private static SpotifyAccount spotify;
+    private static ServerChannels channels;
     private static KeyMapping settingsKey;
     private static KeyMapping toggleKey;
     private static KeyMapping earlierKey;
@@ -121,6 +123,9 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         LyricsCache store = new LyricsCache(configDir.resolve(MOD_ID).resolve("lyrics"));
         controller = new LyricsController(source, lrclib, wordTimes, lyricsPlus, standInLines, standInText, store, config,
                 timings, tracker);
+        // Servers that say hello on the plugin channels; nothing goes to one before the player allowed it there.
+        channels = new ServerChannels(controller, config, version);
+        channels.register();
         // Off unless switched on; listens only on Windows and only to songs nobody has word times for.
         Hoergenau hoergenau = new Hoergenau(configDir.resolve(MOD_ID).resolve("hoergenau"), config, store,
                 new Hoergenau.Notifier() {
@@ -133,7 +138,10 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                     public void chat(String message) {
                         tell(message);
                     }
-                }, controller::forget);
+                }, key -> {
+                    controller.forget(key);
+                    channels.learned(key);
+                });
         controller.listenWith(hoergenau);
         // What anyone's Hoergenau learned counts for all: shared through the tracker, unless switched off.
         SharedLearned shared = new SharedLearned(() -> config.shareLearned, config.installId, version);
@@ -467,7 +475,8 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                             + "bar <pill|karaoke|plain|title>, barpos <top|bottom>, theme <classic|glass>, "
                             + "barsize <0.75-1.5>, barbg <0-1>, barround <0-1>, glow <0-2>, "
                             + "lrclib <on|off>, wortgenau <on|off>, source <deezer|lyricsplus|netease|kugou> <on|off>, "
-                            + "spotify <connect|disconnect>, language <auto|de|en>, sky <name|off>"))
+                            + "spotify <connect|disconnect>, language <auto|de|en>, sky <name|off>, "
+                            + "server <on|off|allow|deny|lyrics|events|forget>"))
                     .then(ClientCommands.literal("status").executes(context ->
                             reply(context, controller.status() + " | " + spotify.statusText())))
                     .then(ClientCommands.literal("language")
@@ -578,7 +587,8 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                         c.setWordSource("lyricsplus", value);
                         controller.refreshWordTimes();
                     }, "Wortzeiten von LyricsPlus"))
-                    .then(sources());
+                    .then(sources())
+                    .then(channels.command());
             dispatcher.register(root);
         });
     }

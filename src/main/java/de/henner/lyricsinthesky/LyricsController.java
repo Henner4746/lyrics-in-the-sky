@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -107,6 +108,10 @@ public final class LyricsController {
     private final PlaybackClock clock = new PlaybackClock();
 
     private volatile NowPlaying track;
+    /** What plays for the player: the media session or the account, never a server's song. */
+    private volatile NowPlaying ownTrack;
+    /** A song a server plays for everyone (karaoke), shown in place of the player's own music while it runs. */
+    private volatile Supplier<NowPlaying> serverSong = () -> null;
     private volatile String trackKey;
     private volatile long demoStartedAtMs;
     private volatile NowPlaying simulated;
@@ -162,11 +167,29 @@ public final class LyricsController {
         sourcesMuted = true;
     }
 
+    /** Where a server's karaoke song comes from; it gives {@code null} while there is none. */
+    public void showServerSong(Supplier<NowPlaying> song) {
+        serverSong = song;
+    }
+
+    /** What plays for the player now, as of the last tick, without a server's karaoke song; {@code null} for nothing. */
+    public NowPlaying ownTrack() {
+        return ownTrack;
+    }
+
     /** Called every client tick: notices track changes and starts lookups. */
     public void tick() {
-        NowPlaying now = simulated != null ? simulated : sourcesMuted ? null : source.current();
+        NowPlaying own = simulated != null ? simulated : sourcesMuted ? null : source.current();
+        ownTrack = own;
+        NowPlaying fromServer = serverSong.get();
+        NowPlaying now = fromServer != null ? fromServer : own;
         track = now;
         Hoergenau listener = hoergenau;
+        if (fromServer != null && listener != null) {
+            // A server's song sounds in the game, not in a music app on this PC: nothing for Hoergenau to hear.
+            listener.observe(null, null, null, List.of(), null, null);
+            listener = null;
+        }
         if (now == null) {
             trackKey = null;
             if (listener != null) {
