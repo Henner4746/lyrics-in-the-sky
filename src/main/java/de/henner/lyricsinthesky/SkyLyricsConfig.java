@@ -213,6 +213,16 @@ public final class SkyLyricsConfig {
     public Boolean lrclibAllowed = true;
     /** The one-time chat note on what is sent to lrclib.net has been shown. */
     public boolean lrclibNoticeShown = false;
+    /**
+     * A translation under each line ("Übersetzung"), into the mod's language: off unless switched on, as it sends the
+     * song's lines to MyMemory (translated.net).
+     */
+    public boolean translate = false;
+    /**
+     * How a line in Chinese, Japanese or Korean is read, in Latin letters under it ("Lautschrift"): Pinyin, Romaji, the
+     * Revised Romanization. Worked out on the PC, so on unless switched off; lines in other scripts get nothing.
+     */
+    public boolean phonetic = true;
     /** The {@link #WORD_SOURCES} switched on; none unless the player switched them on ("Wortgenau"). */
     public List<String> wordSources = new ArrayList<>();
     /** The {@link #EXTRA_SOURCES} the player switched off; none at first, and ones added later start switched on. */

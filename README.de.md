@@ -72,6 +72,16 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
 - **Farben:** Text mit Farbverlauf in 12 Paletten (Altrosa, Lavendel, *Glas*, *Neon*, *Regenbogen* mit neuem Farbton
   für jede Zeile, …), je Song anders oder in deinen **eigenen vier Farben** (oben, unten, gesungenes Wort, Leuchten)
   aus dem Farbwähler; Leuchten bei Nacht, Schatten bei Tag und eine **Kontur** in jeder Farbe und Breite.
+- **Duette in Farbe:** Wo die Songtexte ihre Sänger nennen (die AMLL-Sammlung und Apple Musics TTML über Better Lyrics
+  tun das), bekommt jede Stimme eine eigene Farbe, aus deiner Palette gemacht, indem sie um den Farbkreis gedreht wird;
+  gemeinsam gesungene Zeilen behalten deine Farben. Hintergrundgesang über einer Zeile steht kleiner und blasser darunter,
+  Wort für Wort. Das gilt in jeder Anzeige; Songtexte ohne Sänger sehen aus wie bisher.
+- **Lautschrift** (an, abschaltbar): Zeilen auf Chinesisch bekommen ihr Pinyin mit Tönen darunter, japanische Kana ihr
+  Romaji und Koreanisch die Revidierte Romanisierung, auf deinem PC errechnet
+  ([mehr](#lautschrift-für-fremde-schriften)).
+- **Übersetzung unter der Zeile** (aus, bis du sie einschaltest): Songs in einer anderen Sprache bekommen eine kleine
+  zweite Zeile in der Sprache der Mod, deutsche Songs auf Englisch und die anderen auf Deutsch
+  ([mehr](#übersetzung-unter-der-zeile)).
 - **Now-Playing-Leiste** mit aktueller Zeile und markiertem Wort, als Pille, Karaoke, schlicht oder nur mit dem
   Titel; frei verschiebbar, in deiner Größe und Rundung, mit eigener Akzentfarbe, Fortschrittslinie, Künstler und
   Equalizer.
@@ -96,6 +106,11 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
   Konsole oder einem anderen Spotify-Connect-Gerät.
 - **Streamer-Modus** versteckt explizite Wörter in Songtexten, Titeln und Künstlern.
 - **Songtexte bleiben auf deinem PC**, damit ein schon gehörter Song sie auch hat, wenn ein Dienst nicht antwortet.
+- **Dein Monat in Lyrics:** ein kleiner Monatsrückblick im Spiel – deine meistgehörten Songs, wie viele Songs du gehört
+  hast, wie viele einen Songtext hatten und Wort für Wort liefen und was Hörgenau gelernt hat. Nur auf deinem PC
+  gezählt, nie verschickt; auf der Startseite des Menüs oder mit `/skylyrics monat`.
+- **Playlist vorladen** für unterwegs: Link einer Spotify-Playlist, eines Albums oder Songs einfügen, und die Mod holt
+  die Songtexte aller Songs vorab, damit sie ohne Internet laufen ([mehr](#playlist-vorladen-songtexte-ohne-internet)).
 
 <table>
 <tr>
@@ -179,7 +194,10 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | Windows-Mediensitzung (SMTC), gelesen von einem PowerShell-Skript aus der Mod | Titel, Künstler, Album, Länge und Position dessen, was unter Windows läuft |
 | MPRIS über D-Bus, abgefragt mit `gdbus` | dasselbe unter Linux |
 | Der Ton deines Musikprogramms: Windows Process Loopback, unter Linux sein PulseAudio-Kanal (`parec`) | nur für Hörgenau, solange es an ist; im Arbeitsspeicher, kurz als Datei für whisper.cpp, die gleich danach gelöscht wird |
-| `config/lyricsinthesky/lyrics` | früher gefundene Songtexte und Wortzeiten, bis zu 1000 Songs |
+| `config/lyricsinthesky/lyrics` | früher gefundene oder vorgeladene Songtexte und Wortzeiten, bis zu 4000 Einträge |
+| `config/lyricsinthesky/translations` | Übersetzungen von Songs, damit jeder Song nur einmal übersetzt wird (nur mit eingeschalteter Übersetzung) |
+| `config/lyricsinthesky/recap.json` | die Zähler von *Dein Monat in Lyrics*: pro Monat die gespielten Songs (Titel, Künstler, wie oft, ob mit Songtext und Wortzeiten) und die von Hörgenau gelernten; die letzten 13 Monate, nie verschickt |
+| `config/lyricsinthesky/preloaded.json` | welche Songs vorgeladen wurden, nach Titel, erstem Künstler und Länge, damit sie gefunden werden, wenn dein Musikprogramm sie etwas anders nennt |
 
 ### Online
 
@@ -203,6 +221,9 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | Whisper-Modell | `huggingface.co/ggerganov/whisper.cpp` | das Modell *Schnell* (small) oder *Genau* (large-v3-turbo, 574 MB) | einmal, wenn du Hörgenau einschaltest oder das Modell wechselst | nichts; gegen eine feste Prüfsumme geprüft |
 | Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | was auf deinem Konto läuft, auf jedem Gerät | nur, wenn du Spotify verbunden hast | die Anmeldung (Authorization Code + PKCE, kein Client-Secret) und die Frage, was gerade läuft; Rechte `user-read-currently-playing`, `user-read-playback-state` |
 | Der Minecraft-Server, auf dem du spielst | seine Plugin-Kanäle `lyricsinthesky:*` | was du hörst, vom Server gezeigt; seine Karaoke-Songs | nur auf einem Server, der sich dort meldet, und erst, nachdem du es für diesen Server erlaubt hast; `/skylyrics server off` | die Version der Mod und deine Antworten; wenn erlaubt Interpret, Titel, Album, Länge, Position, läuft oder pausiert, ein Song beginnt, ein Song, den Hörgenau gelernt hat; die gesungene Zeile nur mit `/skylyrics server lyrics on` |
+| Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | was auf deinem Konto läuft, auf jedem Gerät; die Songs einer Playlist, eines Albums oder Songs, die du vorlädst | nur, wenn du Spotify verbunden hast | die Anmeldung (Authorization Code + PKCE, kein Client-Secret), die Frage, was gerade läuft, und beim Vorladen die ID des Links; Rechte `user-read-currently-playing`, `user-read-playback-state` |
+| [MyMemory](https://mymemory.translated.net) (Translated) | `api.mymemory.translated.net` | die Übersetzung unter der Zeile | erst, wenn du sie einschaltest (`/skylyrics uebersetzen on`), für Songs in anderer Sprache als der der Mod, jede Zeile einmal | eine Zeile des Songs nach der anderen und die beiden Sprachen; kein Konto, kein Schlüssel, keine E-Mail |
+| Spotify-Einbettungsseite | `open.spotify.com/embed` | die Songs einer Playlist, eines Albums oder Songs, die du vorlädst, wenn die Web API sie nicht auflisten kann | nur, wenn du einen Link vorlädst | die ID des Links |
 
 Die inoffiziellen Dienste werden jeder höchstens einmal pro Sekunde gefragt, mit dem Namen der Mod als User-Agent,
 ohne Cookies oder Schlüssel. Ein Dienst, der nicht antwortet, hat fünf Minuten Pause. Die weiteren Quellen, die
@@ -274,6 +295,10 @@ einspringen, werden nacheinander gefragt, nie gleichzeitig.
 | `/skylyrics server events <allow\|deny>` | ob der Server, auf dem du bist, Songs an deinem Himmel zeigen darf (Karaoke) |
 | `/skylyrics server <on\|off>` | Server fragen lassen, oder jeden Server übergehen und gar nichts senden |
 | `/skylyrics server forget` | die Antworten für alle Server vergessen, jeder fragt wieder |
+| `/skylyrics monat` | *Dein Monat in Lyrics*: die meistgehörten Songs und Zahlen des Monats (auch `recap`) |
+| `/skylyrics lautschrift <on\|off>` | die Lautschrift unter chinesischen, japanischen und koreanischen Zeilen (auch `phonetic`; standardmäßig an) |
+| `/skylyrics uebersetzen <on\|off>` | eine Übersetzung unter jeder Zeile, in die Sprache der Mod (auch `translate`; standardmäßig aus) |
+| `/skylyrics vorladen <Spotify-Link>` · `vorladen stop` | die Songtexte einer Spotify-Playlist, eines Albums oder Songs vorab holen, für unterwegs ohne Internet; `stop` bricht ab, `vorladen` allein sagt, wie weit es ist (auch `preload`) |
 
 **Tasten** (unter *Steuerung → Lyrics in the Sky*): Einstellungen (**rechte Umschalttaste**), dazu
 standardmäßig unbelegt: Lyrics ein/aus, Lyrics 100 ms früher, Lyrics 100 ms später. Läuft ein Song mit
@@ -298,8 +323,9 @@ flowchart LR
 ```
 
 - **Songtexte** kommen von [LRCLIB](https://lrclib.net), einer freien Datenbank für synchrone Lyrics. Gefundene
-  Songtexte bleiben in `config/lyricsinthesky/lyrics` (bis zu 1000 Songs), damit ein schon gehörter Song sie auch
-  hat, wenn LRCLIB gerade nicht antwortet. Findet die genaue Abfrage nichts, versucht die Mod den Titel ohne
+  Songtexte bleiben in `config/lyricsinthesky/lyrics` (bis zu 4000 Einträge), damit ein schon gehörter Song sie auch
+  hat, wenn LRCLIB gerade nicht antwortet: LRCLIBs Zeilen mit Zeiten, Wortzeiten und was eine weitere Quelle oder
+  LRCLIBs Text ohne Zeiten gebracht hat. Findet die genaue Abfrage nichts, versucht die Mod den Titel ohne
   Versionszusatz („- Remastered 2009“, „(Single Mix)“), dann eine freie Suche. Hat LRCLIB nur den Text ohne Zeiten,
   wird er über den Song verteilt (markiert mit „≈“). Hat LRCLIB nichts, springen die
   [weiteren Quellen](#weitere-quellen-wo-lrclib-nicht-reicht) ein.
@@ -326,7 +352,8 @@ eines Dienstes; sie füllen nur Lücken, in dieser Reihenfolge:
 1. **Wortzeiten aus der [AMLL TTML Database](https://github.com/amll-dev/amll-ttml-db)**, einer Gemeinschafts-Sammlung
    auf GitHub, vor allem chinesische und japanische Songs. Ihr Verzeichnis wird höchstens einmal am Tag geholt und auf
    deinem PC durchsucht; nur für einen Song, der unter gleichem Titel und Künstler darin steht, wird seine eine Datei
-   geholt. Ihre Wortzeiten werden wie die jedes Wortzeit-Dienstes gegen die Zeilen von LRCLIB geprüft.
+   geholt. Ihre Wortzeiten werden wie die jedes Wortzeit-Dienstes gegen die Zeilen von LRCLIB geprüft. Wer welche Zeile
+   singt und der Hintergrundgesang kommen mit und färben Duette (siehe *Duette in Farbe* oben).
 2. **Zeilen mit Zeiten von QQ Music, dann NetEase Cloud Music**, nur wenn LRCLIB keine Songtexte mit Zeiten hat, kein
    Dienst Wortzeiten hat und kein anderer Spieler den Song gelernt hat. Sie bekommen Künstler und Titel und werden nur
    für denselben Titel, einen gemeinsamen Künstler und eine Länge bis drei Sekunden daneben genommen; Credits, eine
@@ -340,6 +367,69 @@ Was eine weitere Quelle gefunden hat, liegt getrennt von den Songtexten von LRCL
 wieder zuerst gefragt und übernimmt, sobald es den Song hat. `/skylyrics status` nennt die Quelle. QQ Music und
 NetEase sind inoffizielle Schnittstellen („Grauzone“) wie die Dienste hinter Wortgenau; sie können sich jederzeit
 ändern oder wegfallen.
+
+## Playlist vorladen: Songtexte ohne Internet
+
+Im Zug oder im Flugzeug gibt es oft kein Internet und dann für noch nie gespielte Songs keine Songtexte. Auf der Seite
+*Vorladen* in den Einstellungen oder mit `/skylyrics vorladen <Link>` holt die Mod die Songtexte einer ganzen Playlist
+vorab:
+
+1. In Spotify bei einer Playlist, einem Album oder einem Song *Teilen › Link kopieren*.
+2. Auf der Seite *Vorladen* auf **Einfügen** klicken (der Link kommt aus der Zwischenablage) oder im Chat
+   `/skylyrics vorladen https://open.spotify.com/playlist/…` eingeben.
+3. Oben rechts zählt ein Hinweis die Songs mit; am Ende sagt eine Zusammenfassung, wie viele Wortzeiten, Zeilen, nur
+   den Text oder nichts bekommen haben. `/skylyrics vorladen stop` bricht ab; was schon geladen ist, bleibt.
+
+Jeder Song geht durch dieselbe Suche wie beim Abspielen: erst LRCLIB, dann die Wortzeit-Dienste, die du an hast, die
+weiteren Quellen und der Text ohne Zeiten, mit denselben Prüfungen, und Wortzeiten von den Diensten, wo sie passen.
+Alles landet in `config/lyricsinthesky/lyrics`, auch über einen Neustart hinweg. Ohne Verbindung zeigt ein
+vorgeladener Song, was gefunden wurde: LRCLIBs Zeilen und Wortzeiten wie immer, und jetzt auch die Zeilen einer
+weiteren Quelle oder einen Text ohne Zeiten. Die Mod geht dabei schonend mit den Quellen um: ein Song nach dem anderen
+mit Pause dazwischen; antwortet LRCLIB gerade nicht, wartet sie so lange wie bei einem laufenden Song (5 s, dann
+15 s), und bleibt LRCLIB weg, hört sie auf, statt weiter zu drängeln.
+
+**Woher die Songliste kommt:** Mit verbundenem Spotify listet Spotifys Web API Alben und Songs ganz auf, und deine
+eigenen Playlists (eine App im Entwicklungsmodus wie die der Mod bekommt seit Februar 2026 von anderen Playlists keine
+Songs mehr); der Login braucht dafür kein weiteres Recht. Sonst, und bei Playlists anderer, liest die Mod Spotifys
+öffentliche Einbettungsseite des Links, die **höchstens die ersten 100 Songs** einer öffentlichen Playlist zeigt;
+könnte eine Liste länger sein, sagt die Mod es. Private Playlists lassen sich ohne ein weiteres Recht, das die Mod
+nicht verlangt, nicht lesen: stell die Playlist kurz auf öffentlich.
+
+**Namen:** Eine Playlist nennt ihre Songs wie Spotify („A, B“ bei zwei Künstlern, das Album – die Einbettungsseite
+lässt das Album weg), dein Musikprogramm nennt vielleicht weniger Künstler oder ein anderes Album. Deshalb merkt sich
+die Mod jeden vorgeladenen Song auch nach Titel, erstem Künstler und Länge (`config/lyricsinthesky/preloaded.json`)
+und findet seine Songtexte so oder so.
+
+## Lautschrift für fremde Schriften
+
+*Von Anfang an an; abschalten auf der Seite* Anzeige *(Abschnitt* Unter der Zeile*) oder mit
+`/skylyrics lautschrift off`.* Eine Zeile auf Chinesisch, Japanisch oder Koreanisch bekommt eine kleine zweite Zeile in
+lateinischen Buchstaben: **Pinyin** mit Tonzeichen für Chinesisch („wǒ ài nǐ“), **Romaji** für japanische Kana
+(„arigatou“) und die **Revidierte Romanisierung** für Koreanisch („saranghaeyo“). Zeilen in anderen Schriften bekommen
+nichts. Alles wird auf deinem PC errechnet, nichts wird verschickt: Koreanisch setzt die Mod selbst aus seinen
+Buchstaben zusammen (drei kleine Tabellen), Chinesisch und japanische Kana nutzen die Umschriftregeln von ICU, das
+Minecraft ohnehin mitbringt, die Mod bringt also kein eigenes Wörterbuch mit.
+
+Japanische **Kanji** bleiben, wie sie sind: Jedes hat mehrere Lesungen, die nur ein großes Wörterbuch auseinanderhalten
+kann, und das würde die Mod um viele Megabyte größer machen. Eine japanische Zeile bekommt deshalb nur Romaji, wenn sie
+größtenteils aus Kana besteht; die Kanji darin bleiben stehen, durch Leerzeichen abgesetzt.
+
+## Übersetzung unter der Zeile
+
+*Aus, bis du sie einschaltest:* Seite *Anzeige*, Abschnitt *Unter der Zeile*, oder `/skylyrics uebersetzen on`. Dann
+bekommen Songs in einer anderen Sprache als der der Mod ihre Übersetzung als kleine, blasse zweite Zeile unter jeder
+Zeile: Spricht die Mod Deutsch, englische Songs (und spanische, französische, italienische, portugiesische,
+niederländische, japanische, koreanische und chinesische) auf Deutsch; spricht sie Englisch, deutsche Songs und die
+anderen auf Englisch. In welcher Sprache ein Song ist, erkennt die Mod auf deinem PC an seinen Wörtern und Schriftzeichen;
+Songs, bei denen sie es nicht sagen kann oder die in ihrer Sprache sind, bleiben, wie sie sind.
+
+Sie ist aus, weil sie die Zeilen des Songs an [MyMemory](https://mymemory.translated.net) schickt, einen
+Übersetzungsdienst von Translated srl, eine Zeile nach der anderen, und Translated darf behalten, was es bekommt.
+MyMemory braucht kein Konto und keinen Schlüssel und erlaubt Programmen diese Nutzung (ein Satz pro Anfrage, kein
+ungewöhnlicher Verkehr); ohne Konto gibt es etwa 5000 Zeichen am Tag her, zwei bis drei Songs. Die Mod zählt mit, hört
+knapp darunter auf und macht am nächsten Tag weiter; ein Refrain geht nur einmal raus, und jeder übersetzte Song bleibt
+in `config/lyricsinthesky/translations` und wird nie wieder gefragt. Antwortet MyMemory nicht, wartet die Mod fünf
+Minuten. Keine Seite von Google oder DeepL wird ausgelesen.
 
 ## Wortgenau: optionale inoffizielle Dienste
 
@@ -464,7 +554,12 @@ Für Server-Betreiber: das Protokoll mit JSON-Beispielen und einem kleinen Paper
 ## Datenschutz und faire Nutzung
 
 - Keine Anmeldung nötig. Der optionale Spotify-Login liest nur, was gerade läuft
-  (`user-read-currently-playing`, `user-read-playback-state`), und lässt sich jederzeit trennen.
+  (`user-read-currently-playing`, `user-read-playback-state`), und die Songs eines Links, den du vorlädst, und lässt
+  sich jederzeit trennen.
+- *Dein Monat in Lyrics* zählt nur auf deinem PC (`config/lyricsinthesky/recap.json`); davon wird nie etwas verschickt.
+- Die Übersetzung unter der Zeile ist aus, bis du sie einschaltest; dann gehen die Zeilen von Songs in anderer Sprache
+  an MyMemory (Translated), eine nach der anderen, und können dort bleiben; kein Konto, keine E-Mail, keine Kennung
+  geht mit.
 - Keine Cookies, keine Statistik, keine Werbung. Die inoffiziellen Wortzeit-Dienste werden nur gefragt, wenn du sie
   einschaltest, jeder höchstens einmal pro Sekunde und mit dem Namen der Mod als User-Agent.
 - Abfragen bei lrclib.net sind von Anfang an an, beim ersten Mal mit Hinweis im Chat; abschalten in den Einstellungen
@@ -477,8 +572,9 @@ Für Server-Betreiber: das Protokoll mit JSON-Beispielen und einem kleinen Paper
   wird er trotzdem, mit den Prüfsummen der Songs. Der Tracker speichert pro Korrektur nur die Song-Prüfsumme, die
   Millisekunden (bei einer Hörgenau-Messung auch, wie viele Wörter sie gepaart hat und wie eng), gesalzene
   Prüfsummen deiner Installations-Kennung und deines Netzes, keine IP-Adressen und kein Zugriffsprotokoll.
-- Lyrics werden beim Abspielen geholt; gefundene bleiben auf deinem PC in `config/lyricsinthesky/lyrics`,
-  den Ordner kannst du jederzeit löschen. Die Mod liefert keine Songtexte mit. Von Songs, die Hörgenau bei Spielern
+- Lyrics werden beim Abspielen geholt oder vorab für eine Playlist, die du vorlädst; gefundene bleiben auf deinem PC
+  in `config/lyricsinthesky/lyrics`, den Ordner kannst du jederzeit löschen. Beim Vorladen bekommt Spotify nur die ID
+  des Links und die Songtext-Quellen dasselbe wie beim Abspielen, ein Song nach dem anderen. Die Mod liefert keine Songtexte mit. Von Songs, die Hörgenau bei Spielern
   gelernt hat, speichert der Tracker die Wortzeiten (Song-Prüfsumme, Namen, Länge, Wortzeiten, Fingerabdruck des
   Textes, gesalzene Prüfsummen von Installations-Kennung und Netz) und das Abgeschriebene nur bei Songs, deren Text
   niemand hat; mit „Gelerntes teilen“ aus wird nichts geteilt.
@@ -500,6 +596,8 @@ Für Server-Betreiber: das Protokoll mit JSON-Beispielen und einem kleinen Paper
 - Die eingebaute Spotify-App ist im Entwicklungsmodus: Außer ihrem Besitzer können sich nur fünf eingetragene
   Personen verbinden. Alle anderen brauchen ihre eigene Spotify-Entwickler-App (siehe oben).
 - Livestreams und Videos ohne bekannte Länge bekommen keine Lyrics.
+- Vorladen liest von einer Playlist, die nicht deine ist, höchstens die ersten 100 Songs (mehr zeigt Spotifys
+  Einbettungsseite nicht), und keine privaten Playlists.
 - Mit Shaderpack (Iris) wird der Text über das fertige Bild des Packs gezeichnet: Hügel, Bäume und Wände
   verdecken ihn weiter, die eigenen Wolken des Packs nicht. Die gemalten Himmel weichen dem eigenen Himmel des Packs.
   Getestet mit Complementary Reimagined.

@@ -169,9 +169,10 @@ public final class WordTimeTransfer {
             long until = last + 1 < lines.size() ? lines.get(last + 1).startMs() : Long.MAX_VALUE;
             List<TimedWords.Line> kept = timed.lines().stream()
                     .filter(line -> line.startMs() - offset < until - AGREE_MS).toList();
-            lrc = lrc(kept, shift, mark) + tail(base, until);
+            lrc = lrc(kept, shift, mark) + tail(base, until)
+                    + timed.voices().before(until - AGREE_MS + offset).shifted(shift).lrc();
         } else {
-            lrc = lrc(timed.lines(), shift, mark);
+            lrc = lrc(timed.lines(), shift, mark) + timed.voices().shifted(shift).lrc();
         }
         Lyrics lyrics = Lyrics.parseLrc(lrc);
         if (lyrics.isEmpty() || !lyrics.hasWordTiming()) {

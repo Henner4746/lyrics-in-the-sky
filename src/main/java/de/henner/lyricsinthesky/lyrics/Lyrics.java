@@ -42,13 +42,65 @@ public final class Lyrics {
     private final boolean estimated;
     /** First line of LRC whose times were estimated rather than timed by anyone. */
     static final String ESTIMATED_MARK = "[re:estimated]";
+    /** A background vocal may start this much before the line it is sung over, as the timers set it. */
+    private static final long BACKGROUND_LEAD_MS = 250;
+    /** Per line: its singer (1, 2, …) when the lyrics name at least two, else 0. */
+    private final int[] voices;
+    /** How many singers take turns, 0 when the lyrics do not tell or only one sings. */
+    private final int singers;
+    /** Per line: the background vocals sung over it, or {@code null}. */
+    private final Line[] background;
 
     private Lyrics(List<Line> lines, boolean instrumental, String lrc) {
-        this.lines = List.copyOf(lines);
+        this(List.copyOf(lines), instrumental, lrc, new int[lines.size()], 0, new Line[lines.size()]);
+    }
+
+    private Lyrics(List<Line> lines, boolean instrumental, String lrc, int[] voices, int singers, Line[] background) {
+        this.lines = lines;
         this.instrumental = instrumental;
-        this.msPerChar = measurePace(this.lines);
+        this.msPerChar = measurePace(lines);
         this.lrc = lrc;
         this.estimated = lrc.startsWith(ESTIMATED_MARK);
+        this.voices = voices;
+        this.singers = singers;
+        this.background = background;
+    }
+
+    /** Lyrics whose lines have singers taking turns ({@code turns}) and background vocals ({@code sungOver}). */
+    private static Lyrics withVoices(List<Line> lines, String lrc, List<Voices.Turn> turns, List<Line> sungOver) {
+        List<Line> kept = List.copyOf(lines);
+        int singers = (int) turns.stream().mapToInt(Voices.Turn::voice).filter(voice -> voice > 0).distinct().count();
+        int[] voices = new int[kept.size()];
+        if (singers >= 2) {
+            for (int i = 0; i < kept.size(); i++) {
+                long start = kept.get(i).startMs() + BACKGROUND_LEAD_MS;
+                for (Voices.Turn turn : turns) {
+                    if (turn.startMs() <= start) {
+                        voices[i] = turn.voice();
+                    }
+                }
+            }
+        }
+        Lyrics lyrics = new Lyrics(kept, false, lrc, voices, singers >= 2 ? singers : 0, new Line[kept.size()]);
+        for (Line sung : sungOver) {
+            int index = Math.max(0, lyrics.indexAt(sung.startMs() + BACKGROUND_LEAD_MS));
+            if (index < lyrics.background.length) {
+                Line before = lyrics.background[index];
+                lyrics.background[index] = before == null ? sung : joined(before, sung);
+            }
+        }
+        return lyrics;
+    }
+
+    /** Two background vocals over one line, as one. */
+    private static Line joined(Line first, Line second) {
+        long[] times = new long[first.words().length + second.words().length];
+        for (int i = 0; i < times.length; i++) {
+            long[] from = i < first.words().length ? first.wordStartsMs() : second.wordStartsMs();
+            int at = i < first.words().length ? i : i - first.words().length;
+            times[i] = from != null && at < from.length ? from[at] : -1;
+        }
+        return new Line(first.startMs(), first.text() + " " + second.text(), times);
     }
 
     /**
@@ -102,7 +154,13 @@ public final class Lyrics {
         for (Line line : lines) {
             mapped.add(new Line(line.startMs(), text.apply(line.text()), line.wordStartsMs()));
         }
-        return new Lyrics(mapped, instrumental, lrc);
+        Line[] sungOver = new Line[background.length];
+        for (int i = 0; i < background.length; i++) {
+            Line sung = background[i];
+            sungOver[i] = sung == null ? null : new Line(sung.startMs(), text.apply(sung.text()), sung.wordStartsMs());
+        }
+        // The singers stay with their lines: the arrays are never changed after the lyrics are made.
+        return new Lyrics(List.copyOf(mapped), instrumental, lrc, voices, singers, sungOver);
     }
 
     /**
@@ -132,12 +190,27 @@ public final class Lyrics {
 
     public static Lyrics parseLrc(String lrc) {
         List<Line> lines = new ArrayList<>();
+        List<Line> sungOver = new ArrayList<>();
+        List<Voices.Turn> turns = new ArrayList<>();
         long offsetMs = 0;
         for (String raw : lrc.split("\\R")) {
             Matcher offset = OFFSET_TAG.matcher(raw);
             if (offset.find()) {
                 offsetMs = Long.parseLong(offset.group(1));
                 continue;
+            }
+            // Who sings and the background vocals, in lines the parser of older versions skips.
+            if (raw.startsWith(Voices.VOICE_PREFIX)) {
+                Voices.Turn turn = Voices.turnOf(raw);
+                if (turn != null) {
+                    turns.add(turn);
+                }
+                continue;
+            }
+            List<Line> into = lines;
+            if (raw.startsWith(Voices.BACKGROUND_PREFIX)) {
+                raw = raw.substring(Voices.BACKGROUND_PREFIX.length());
+                into = sungOver;
             }
             // A line may carry several timestamps when the same text repeats.
             Matcher tag = TIME_TAG.matcher(raw);
@@ -154,21 +227,29 @@ public final class Lyrics {
             String text = WORD_TAG.matcher(body).replaceAll("").trim().replaceAll("\\s+", " ");
             long[] wordStarts = wordStarts(body, text);
             for (long start : starts) {
-                lines.add(new Line(start, text, wordStarts));
+                into.add(new Line(start, text, wordStarts));
             }
         }
         // LRC offset: positive values make lyrics appear earlier.
+        long shift = offsetMs;
+        List<Voices.Turn> movedTurns = turns.stream()
+                .map(turn -> new Voices.Turn(Math.max(0, turn.startMs() - shift), turn.voice()))
+                .sorted((a, b) -> Long.compare(a.startMs(), b.startMs())).toList();
+        return withVoices(shifted(lines, offsetMs), lrc, movedTurns, shifted(sungOver, offsetMs));
+    }
+
+    /** The lines moved earlier by an LRC offset, in time order. */
+    private static List<Line> shifted(List<Line> lines, long offsetMs) {
         List<Line> shifted = new ArrayList<>(lines.size());
         for (Line line : lines) {
             long[] words = line.wordStartsMs();
             if (words != null && offsetMs != 0) {
-                long shift = offsetMs;
-                words = Arrays.stream(words).map(time -> time < 0 ? time : Math.max(0, time - shift)).toArray();
+                words = Arrays.stream(words).map(time -> time < 0 ? time : Math.max(0, time - offsetMs)).toArray();
             }
             shifted.add(new Line(Math.max(0, line.startMs() - offsetMs), line.text(), words));
         }
         shifted.sort((a, b) -> Long.compare(a.startMs(), b.startMs()));
-        return new Lyrics(shifted, false, lrc);
+        return shifted;
     }
 
     /** The LRC text these lyrics were parsed from, empty for an instrumental. */
@@ -236,6 +317,34 @@ public final class Lyrics {
 
     public boolean isInstrumental() {
         return instrumental;
+    }
+
+    /**
+     * Who sings line {@code index}: 1, 2, … when the lyrics name at least two singers taking turns (a duet), 0 for a
+     * line sung together and for all lines of lyrics that do not tell.
+     */
+    public int voice(int index) {
+        return index >= 0 && index < voices.length ? voices[index] : 0;
+    }
+
+    /** How many singers take turns; 0 when the lyrics do not tell or only one sings. */
+    public int singers() {
+        return singers;
+    }
+
+    /** The background vocals sung over line {@code index}, with their word times, or {@code null}. */
+    public Line background(int index) {
+        return index >= 0 && index < background.length ? background[index] : null;
+    }
+
+    /** Whether any line has background vocals. */
+    public boolean hasBackground() {
+        for (Line sung : background) {
+            if (sung != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean isEmpty() {

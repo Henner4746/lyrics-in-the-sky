@@ -3,6 +3,7 @@ package de.henner.lyricsinthesky;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import de.henner.lyricsinthesky.channels.ServerChannels;
@@ -12,6 +13,7 @@ import de.henner.lyricsinthesky.dev.Showcase;
 import de.henner.lyricsinthesky.gui.GlassMenuScreen;
 import de.henner.lyricsinthesky.gui.HoergenauIntroScreen;
 import de.henner.lyricsinthesky.gui.LanguageScreen;
+import de.henner.lyricsinthesky.gui.RecapScreen;
 import de.henner.lyricsinthesky.hoergenau.Hoergenau;
 import de.henner.lyricsinthesky.hoergenau.SharedLearned;
 import de.henner.lyricsinthesky.lyrics.SongCatalog;
@@ -24,10 +26,14 @@ import de.henner.lyricsinthesky.lyrics.DeezerClient;
 import de.henner.lyricsinthesky.lyrics.KugouClient;
 import de.henner.lyricsinthesky.lyrics.LyricsOvhClient;
 import de.henner.lyricsinthesky.lyrics.LyricsPlusClient;
+import de.henner.lyricsinthesky.lyrics.MyMemoryClient;
 import de.henner.lyricsinthesky.lyrics.NeteaseClient;
+import de.henner.lyricsinthesky.lyrics.Phonetics;
+import de.henner.lyricsinthesky.lyrics.PreloadIndex;
 import de.henner.lyricsinthesky.lyrics.QqMusicClient;
 import de.henner.lyricsinthesky.lyrics.StandInFinder;
 import de.henner.lyricsinthesky.lyrics.SyncLrcClient;
+import de.henner.lyricsinthesky.lyrics.Translations;
 import de.henner.lyricsinthesky.lyrics.WordTimeFinder;
 import de.henner.lyricsinthesky.nowplaying.NowPlayingSource;
 import de.henner.lyricsinthesky.nowplaying.PreferredNowPlayingSource;
@@ -35,11 +41,14 @@ import de.henner.lyricsinthesky.render.GlyphWarmup;
 import de.henner.lyricsinthesky.render.NowPlayingHud;
 import de.henner.lyricsinthesky.render.ScreenLyrics;
 import de.henner.lyricsinthesky.render.SkyLyricsRenderer;
+import de.henner.lyricsinthesky.render.SubLines;
 import de.henner.lyricsinthesky.spotify.SpotifyAccount;
 import de.henner.lyricsinthesky.spotify.SpotifyNowPlayingSource;
+import de.henner.lyricsinthesky.spotify.SpotifyTracks;
 import de.henner.lyricsinthesky.timing.SongTimings;
 import de.henner.lyricsinthesky.timing.TimingTracker;
 import java.nio.file.Path;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.api.ClientModInitializer;
@@ -74,6 +83,7 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
     private static SkyLyricsConfig config;
     private static SpotifyAccount spotify;
     private static ServerChannels channels;
+    private static Preloader preloader;
     private static KeyMapping settingsKey;
     private static KeyMapping toggleKey;
     private static KeyMapping earlierKey;
@@ -84,6 +94,72 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
     /** {@code null} until the client is initialized. */
     public static LyricsController controller() {
         return controller;
+    }
+
+    private static Recap recap;
+    /** Ticks until the recap is written to disk again, when something changed. */
+    private static int recapSaveIn;
+    /** Ticks until the recap opens; set by the command, which runs while the chat screen is still closing. */
+    private static int openRecapIn = -1;
+
+    /** "Dein Monat in Lyrics"; {@code null} until the client is initialized. */
+    public static Recap recap() {
+        return recap;
+    }
+
+    /** Counts what plays for the month's recap; written to disk once a minute at most. */
+    private static void countForRecap() {
+        if (SelfTest.isEnabled() || LiveTest.isEnabled() || Showcase.isEnabled()) {
+            return;
+        }
+        recap.observe(controller.nowPlaying(), controller.currentLyrics(), System.currentTimeMillis(), YearMonth.now());
+        if (--recapSaveIn <= 0) {
+            recapSaveIn = 20 * 60;
+            recap.save();
+        }
+    }
+
+    /** Opens "Dein Monat in Lyrics" on top of whatever is shown now. */
+    public static void openRecap(Minecraft client) {
+        client.gui.setScreen(new RecapScreen(client.gui.screen(), recap));
+    }
+
+    /** "Playlist vorladen"; {@code null} until the client is initialized. */
+    public static Preloader preloader() {
+        return preloader;
+    }
+
+    private static Translations translations;
+
+    /** What the translation under the lines does now, in the player's language. */
+    public static String translationStatus() {
+        Translations.Status status = translations.status();
+        int limit = Translations.Status.dailyChars();
+        return switch (status.kind()) {
+            case OFF -> Lang.of("Aus", "Off");
+            case READY -> Lang.f("An · heute %d von %d Zeichen", "On · today %d of %d characters", status.chars(), limit);
+            case WORKING -> Lang.f("Übersetze: %d von %d Zeilen · heute %d von %d Zeichen",
+                    "Translating: %d of %d lines · today %d of %d characters", status.done(), status.lines(),
+                    status.chars(), limit);
+            case RESTING -> Lang.of("MyMemory antwortet nicht, neuer Versuch in ein paar Minuten",
+                    "MyMemory does not answer, trying again in a few minutes");
+            case USED_UP -> Lang.f("Für heute aufgebraucht (%d Zeichen), morgen geht es weiter",
+                    "Used up for today (%d characters), it goes on tomorrow", limit);
+        };
+    }
+
+    /**
+     * Switches the translation under the lines; switching it on says what is sent where. Shown at once where a line is
+     * laid out anew.
+     */
+    public static void setTranslate(SkyLyricsConfig settings, boolean on) {
+        boolean was = settings.translate;
+        settings.translate = on;
+        if (on && !was) {
+            tell(Lang.t("Übersetzung ist an. Die Zeilen von Songs in anderer Sprache gehen an MyMemory (translated.net), "
+                    + "eine Zeile nach der anderen; dort können sie gespeichert werden. Ohne Konto reicht es für etwa zwei "
+                    + "bis drei Songs am Tag, Übersetztes bleibt auf deinem PC."));
+        }
     }
 
     @Override
@@ -126,6 +202,8 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         // Servers that say hello on the plugin channels; nothing goes to one before the player allowed it there.
         channels = new ServerChannels(controller, config, version);
         channels.register();
+        // "Dein Monat in Lyrics": counters per month on this PC, never sent; not in the tests, which play made-up songs.
+        recap = new Recap(configDir.resolve(MOD_ID).resolve("recap.json"));
         // Off unless switched on; listens only on Windows and only to songs nobody has word times for.
         Hoergenau hoergenau = new Hoergenau(configDir.resolve(MOD_ID).resolve("hoergenau"), config, store,
                 new Hoergenau.Notifier() {
@@ -141,6 +219,9 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                 }, key -> {
                     controller.forget(key);
                     channels.learned(key);
+                    if (!SelfTest.isEnabled()) {
+                        recap.learned(key, YearMonth.now());
+                    }
                 });
         controller.listenWith(hoergenau);
         // What anyone's Hoergenau learned counts for all: shared through the tracker, unless switched off.
@@ -152,13 +233,36 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         // Only the player's own sound when Windows can tell it apart: no voice chat, videos or game sounds in it.
         hoergenau.recordFrom(source::localPlayer);
         controller.shareLearnedWith(shared);
+        // A translation under the lines, off unless switched on: the lines go to MyMemory, the result stays on this PC.
+        translations = new Translations(configDir.resolve(MOD_ID).resolve("translations"), new MyMemoryClient(version),
+                () -> config.translate, () -> Lang.english() ? "en" : "de");
+        SubLines.translateWith(translations);
+        // How Chinese, Japanese and Korean lines are read, in Latin letters; worked out on this PC.
+        SubLines.readWith(new Phonetics(() -> config.phonetic));
+        // "Playlist vorladen": the lyrics of a whole playlist fetched ahead of time, for playing without internet.
+        PreloadIndex preloads = new PreloadIndex(configDir.resolve(MOD_ID).resolve("preloaded.json"));
+        controller.rememberPreloadsIn(preloads);
+        preloader = new Preloader(controller, new SpotifyTracks(spotify, version), preloads, new Preloader.Notifier() {
+            @Override
+            public void progress(String title, String detail) {
+                toast(PRELOAD_TOAST, title, detail);
+            }
+
+            @Override
+            public void finished(String brief, String message, boolean ok) {
+                toast(PRELOAD_TOAST, ok ? "Vorladen fertig" : "Vorladen", brief);
+                tell(message);
+            }
+        });
 
         // Started on the first world join rather than at launch: nothing to show in menus, and it keeps the
         // helper process out of the busy resource-loading phase.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> source.start());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> source.stop());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> recap.save());
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             controller.tick();
+            countForRecap();
             handleKeys(client);
             offerLyricsPlus(client);
             introduceHoergenau(client);
@@ -220,6 +324,9 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
     private static void handleKeys(Minecraft client) {
         if (openSettingsIn >= 0 && openSettingsIn-- == 0 && client.gui.screen() == null) {
             openSettings(client);
+        }
+        if (openRecapIn >= 0 && openRecapIn-- == 0 && client.gui.screen() == null) {
+            openRecap(client);
         }
         while (settingsKey.consumeClick()) {
             openSettings(client);
@@ -403,11 +510,17 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
 
     /** Hoergenau's notes share one toast, so a new one replaces the last instead of piling up. */
     private static final SystemToast.SystemToastId HOERGENAU_TOAST = new SystemToast.SystemToastId(6_000L);
+    /** The preload's progress, one toast that counts up song by song and then shows the outcome. */
+    private static final SystemToast.SystemToastId PRELOAD_TOAST = new SystemToast.SystemToastId(8_000L);
 
     /** A short note in the top corner, from any thread. */
     private static void toast(String title, String detail) {
+        toast(HOERGENAU_TOAST, title, detail);
+    }
+
+    private static void toast(SystemToast.SystemToastId id, String title, String detail) {
         Minecraft client = Minecraft.getInstance();
-        client.execute(() -> SystemToast.addOrUpdate(client.gui.toastManager(), HOERGENAU_TOAST,
+        client.execute(() -> SystemToast.addOrUpdate(client.gui.toastManager(), id,
                 Component.literal(Lang.t(title)), Component.literal(Lang.t(detail))));
     }
 
@@ -476,9 +589,13 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                             + "barsize <0.75-1.5>, barbg <0-1>, barround <0-1>, glow <0-2>, "
                             + "lrclib <on|off>, wortgenau <on|off>, source <deezer|lyricsplus|netease|kugou> <on|off>, "
                             + "spotify <connect|disconnect>, language <auto|de|en>, sky <name|off>, "
-                            + "server <on|off|allow|deny|lyrics|events|forget>"))
+                            + "server <on|off|allow|deny|lyrics|events|forget>" + ", "
+                            + Lang.of("vorladen <Spotify-Link|stop>", "preload <Spotify link|stop>")
+                            + Lang.of(", uebersetzen <on|off>, lautschrift <on|off>, monat",
+                                    ", translate <on|off>, phonetic <on|off>, recap")))
                     .then(ClientCommands.literal("status").executes(context ->
-                            reply(context, controller.status() + " | " + spotify.statusText())))
+                            reply(context, controller.status() + " | " + spotify.statusText() + (config.translate
+                                    ? " | " + Lang.of("Übersetzung: ", "Translation: ") + translationStatus() : ""))))
                     .then(ClientCommands.literal("language")
                             .then(language("auto"))
                             .then(language("de"))
@@ -588,9 +705,40 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                         controller.refreshWordTimes();
                     }, "Wortzeiten von LyricsPlus"))
                     .then(sources())
-                    .then(channels.command());
+                    .then(channels.command())
+                    .then(toggle("phonetic", (c, value) -> c.phonetic = value, "Lautschrift (Pinyin, Romaji, Koreanisch)"))
+                    .then(toggle("lautschrift", (c, value) -> c.phonetic = value, "Lautschrift (Pinyin, Romaji, Koreanisch)"))
+                    .then(toggle("translate", LyricsInTheSkyClient::setTranslate, "Übersetzung unter der Zeile"))
+                    .then(toggle("uebersetzen", LyricsInTheSkyClient::setTranslate, "Übersetzung unter der Zeile"))
+                    .then(ClientCommands.literal("monat").executes(context -> {
+                        openRecapIn = 1;
+                        return 1;
+                    }))
+                    .then(ClientCommands.literal("recap").executes(context -> {
+                        openRecapIn = 1;
+                        return 1;
+                    }))
+                    .then(preload("vorladen"))
+                    .then(preload("preload"));
             dispatcher.register(root);
         });
+    }
+
+    /**
+     * {@code vorladen <link>} (or {@code preload}): the lyrics of a Spotify playlist, album or song fetched ahead of time;
+     * {@code vorladen stop} stops, {@code vorladen} alone tells how far it is.
+     */
+    private static LiteralArgumentBuilder<FabricClientCommandSource> preload(String name) {
+        return ClientCommands.literal(name)
+                .executes(context -> reply(context, preloader.statusText() + " " + Lang.of(
+                        "Vorladen: /skylyrics vorladen <Spotify-Link>, abbrechen: /skylyrics vorladen stop",
+                        "Preload: /skylyrics preload <Spotify link>, stop: /skylyrics preload stop")))
+                .then(ClientCommands.literal("stop").executes(context -> reply(context, preloader.stop()
+                        ? Lang.of("Vorladen wird abgebrochen; was schon geladen ist, bleibt.",
+                                "Preloading stops; what is loaded stays.")
+                        : Lang.of("Gerade wird nichts vorgeladen.", "Nothing is being preloaded."))))
+                .then(ClientCommands.argument("link", StringArgumentType.greedyString())
+                        .executes(context -> reply(context, preloader.start(StringArgumentType.getString(context, "link")))));
     }
 
     /** {@code source <name> <on|off>}: one word time service or extra source at a time. */

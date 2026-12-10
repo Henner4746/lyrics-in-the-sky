@@ -71,6 +71,16 @@ or on the screen in eleven looks.
 - **Colors:** gradient text in 12 palettes (rose, lavender, *Glas*, *Neon*, *Regenbogen* with a new hue for every
   line, …), a different one per song, or your **own four colors** (top, bottom, the sung word, the glow) from a color
   picker; glow at night, shadow by day and an optional **outline** in any color and width.
+- **Duets in color:** where the lyrics name their singers (the AMLL database and Apple Music's TTML through Better
+  Lyrics do), each singer gets a color of their own, made from your palette by turning it round the color wheel; lines
+  sung together keep your colors. Background vocals sung over a line show under it, smaller and fainter, word by word.
+  This works in every display; lyrics without singers look as before.
+- **Phonetic line** (on, switchable): lines in Chinese get their Pinyin with tones under them, Japanese kana their
+  Romaji and Korean its Revised Romanization, worked out on your PC
+  ([details](#phonetic-line-for-foreign-scripts)).
+- **Translation under the line** (off until you switch it on): songs in another language get a small second line in
+  the mod's language, German songs in English and the others in German
+  ([details](#translation-under-the-line)).
 - **Now-playing bar** with the current line and the sung word highlighted, as a pill, karaoke box, plain words or
   only the title; drag it anywhere, with your size, roundness, accent color, progress line, artist and equalizer.
 - **Liquid Glass** (default): the bar and the settings as frosted glass, the world behind the settings softly
@@ -94,6 +104,11 @@ or on the screen in eleven looks.
   other Spotify Connect device.
 - **Streamer mode** hides explicit words in lyrics, titles and artists.
 - **Lyrics kept on your PC**, so a song heard before still has them when a service is offline.
+- **Dein Monat in Lyrics:** a small recap of the month in the game – your most played songs, how many songs you heard,
+  how many had lyrics and ran word by word, and what Hörgenau learned. Counted on your PC only, never sent; on the
+  menu's start page or with `/skylyrics recap`.
+- **Preload a playlist** for the road: paste a Spotify playlist, album or song link and the mod fetches the lyrics of
+  every song ahead of time, so they show without internet ([details](#preload-a-playlist-lyrics-without-internet)).
 
 <table>
 <tr>
@@ -176,7 +191,10 @@ nothing else is contacted: no analytics, no ads, no update check.
 | Windows media session (SMTC), read by a PowerShell script bundled in the mod | title, artist, album, length and position of what plays on Windows |
 | MPRIS over D-Bus, asked with `gdbus` | the same on Linux |
 | The sound of your music app: Windows process loopback, on Linux the app's PulseAudio stream (`parec`) | only for Hörgenau, while it is on; kept in memory, briefly a file for whisper.cpp that is deleted right after |
-| `config/lyricsinthesky/lyrics` | lyrics and word times found before, up to 1000 songs |
+| `config/lyricsinthesky/lyrics` | lyrics and word times found before or preloaded, up to 4000 entries |
+| `config/lyricsinthesky/translations` | translations of songs, kept so each song is translated only once (only with the translation on) |
+| `config/lyricsinthesky/recap.json` | the counters of *Dein Monat in Lyrics*: per month the songs played (title, artist, how often, whether they had lyrics and word times) and the songs Hörgenau learned; the last 13 months, never sent |
+| `config/lyricsinthesky/preloaded.json` | which songs were preloaded, by title, first artist and length, so they are found when your music app names them a little differently |
 
 ### Online
 
@@ -200,6 +218,9 @@ nothing else is contacted: no analytics, no ads, no update check.
 | Whisper model | `huggingface.co/ggerganov/whisper.cpp` | the model *Schnell* (small) or *Genau* (large-v3-turbo, 574 MB) | once, when you switch Hörgenau on or change the model | nothing; checked against a fixed checksum |
 | Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | what plays on your account, on any device | only after you connect Spotify | the login (Authorization Code + PKCE, no client secret) and the question what is playing; scopes `user-read-currently-playing`, `user-read-playback-state` |
 | The Minecraft server you play on | its plugin channels `lyricsinthesky:*` | what you listen to, shown by the server; its karaoke songs | only on a server that says hello there, and only after you allowed it for that server; `/skylyrics server off` | the mod's version and your answers; when allowed, artist, title, album, length, position, playing or paused, a song starting, a song Hörgenau learned; the line being sung only with `/skylyrics server lyrics on` |
+| Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | what plays on your account, on any device; the songs of a playlist, album or song you preload | only after you connect Spotify | the login (Authorization Code + PKCE, no client secret), the question what is playing and, when you preload, the link's ID; scopes `user-read-currently-playing`, `user-read-playback-state` |
+| [MyMemory](https://mymemory.translated.net) (Translated) | `api.mymemory.translated.net` | the translation under the line | only after you switch it on (`/skylyrics translate on`), for songs in another language than the mod's, each line once | one line of the song at a time and the two languages; no account, key or e-mail |
+| Spotify embed page | `open.spotify.com/embed` | the songs of a playlist, album or song you preload, when the Web API cannot list them | only when you preload a link | the link's ID |
 
 The unofficial services are asked at most once a second each, with the mod's name as user agent, and without
 cookies or keys. A service that fails is left alone for five minutes. The extra sources that stand in are asked one
@@ -271,6 +292,10 @@ after the other, never at once.
 | `/skylyrics server events <allow\|deny>` | Whether the server you are on may show songs in your sky (karaoke) |
 | `/skylyrics server <on\|off>` | Let servers ask, or ignore every server and send nothing at all |
 | `/skylyrics server forget` | Forget every server's answer, so each one asks again |
+| `/skylyrics recap` | *Dein Monat in Lyrics*: the month's most played songs and counts (also `monat`) |
+| `/skylyrics phonetic <on\|off>` | The phonetic line under Chinese, Japanese and Korean lines (also `lautschrift`; on by default) |
+| `/skylyrics translate <on\|off>` | A translation under each line, into the mod's language (also `uebersetzen`; off by default) |
+| `/skylyrics preload <Spotify link>` · `preload stop` | Fetch the lyrics of a Spotify playlist, album or song ahead of time, for playing without internet; `stop` stops, `preload` alone tells how far it is (also `vorladen`) |
 
 **Key bindings** (under *Controls → Lyrics in the Sky*): settings (**Right Shift**), and unbound by default:
 toggle lyrics, lyrics 100 ms earlier, lyrics 100 ms later. While a song with lyrics plays, the two timing keys
@@ -295,8 +320,8 @@ flowchart LR
 ```
 
 - **Lyrics** come from [LRCLIB](https://lrclib.net), a free database of synced lyrics. Lyrics that were found are
-  kept in `config/lyricsinthesky/lyrics` (up to 1000 songs), so a song heard before still has them when LRCLIB is
-  busy or offline. When the exact lookup finds nothing, the mod tries the title without version notes ("- Remastered
+  kept in `config/lyricsinthesky/lyrics` (up to 4000 entries), so a song heard before still has them when LRCLIB is
+  busy or offline: LRCLIB's timed lines, word times, and what an extra source or LRCLIB's text without times gave. When the exact lookup finds nothing, the mod tries the title without version notes ("- Remastered
   2009", "(Single Mix)"), then a free search. If LRCLIB only has the text without times, it is spread over the song
   (marked "≈"). Where LRCLIB has nothing, the [extra sources](#more-sources-where-lrclib-falls-short) stand in.
 - **Timing per song:** a song whose lyrics run early or late can be corrected on its own. These corrections are
@@ -321,7 +346,8 @@ service; they only fill gaps, in this order:
 1. **Word times from the [AMLL TTML Database](https://github.com/amll-dev/amll-ttml-db)**, a community collection on
    GitHub, mostly Chinese and Japanese songs. Its index is fetched at most once a day and searched on your PC; only for
    a song that is in it, under the same title and artist, its one file is fetched. Its word times are checked against
-   LRCLIB's lines like any word time service's.
+   LRCLIB's lines like any word time service's. Who sings which line and the background vocals come along and color
+   duets (see *Duets in color* above).
 2. **Lines with times from QQ Music, then NetEase Cloud Music**, only when LRCLIB has no lyrics with times, no service
    has word times and no other player learned the song. They get artist and title and are taken only for the same
    title, one shared artist and a length within three seconds; credits, a line naming the song, placeholders such as
@@ -333,6 +359,64 @@ service; they only fill gaps, in this order:
 What an extra source found is kept apart from LRCLIB's lyrics, so LRCLIB is asked first again next time and takes over
 once it has the song. `/skylyrics status` names the source. QQ Music and NetEase are unofficial interfaces ("grey
 area") like the services behind Wortgenau; they can change or disappear any day.
+
+## Preload a playlist: lyrics without internet
+
+On a train or a plane there is often no internet, and then no lyrics for songs never played before. On the page
+*Vorladen* in the settings, or with `/skylyrics preload <link>`, the mod fetches the lyrics of a whole playlist ahead of
+time:
+
+1. In Spotify, use *Share › Copy link* on a playlist, an album or a song.
+2. Click **Einfügen** on the page *Vorladen* (it takes the link from the clipboard), or type
+   `/skylyrics preload https://open.spotify.com/playlist/…` in chat.
+3. A note at the top right counts the songs; at the end a summary tells how many got word times, lines, only the text
+   or nothing. `/skylyrics preload stop` stops; what was loaded stays.
+
+Every song goes through the same lookup as when it plays: LRCLIB first, then the word time services you switched on,
+the extra sources and the text without times, with the same checks, and word times from the services where they fit.
+Everything lands in `config/lyricsinthesky/lyrics`, also after a restart. Without a connection a preloaded song shows
+what was found: LRCLIB's lines and word times as always, and now also the lines of an extra source or a text without
+times. The mod is polite to the sources: one song at a time with a pause in between, and when LRCLIB is busy it waits
+as long as for a song playing (5 s, then 15 s); if LRCLIB stays unreachable the run stops instead of insisting.
+
+**Where the song list comes from:** with Spotify connected, Spotify's Web API lists albums and songs in full, and your
+own playlists (an app in development mode, like the mod's, gets the songs of no other playlists since February 2026);
+the login needs no further permission. Otherwise, and for other people's playlists, the mod reads Spotify's public
+embed page of the link, which lists **at most the first 100 songs** of a public playlist; when a list could be longer,
+the mod says so. Private playlists cannot be read without a further permission the mod does not ask for: make the
+playlist public for a moment, or preload its songs from your own copy.
+
+**Names:** a playlist names its songs as Spotify does ("A, B" for two artists, the album – the embed page leaves the
+album out), while your music app may name fewer artists or another album. So the mod also notes each preloaded song by
+title, first artist and length (`config/lyricsinthesky/preloaded.json`) and finds its lyrics either way.
+
+## Phonetic line for foreign scripts
+
+*On from the start; switch it off on the page* Anzeige *(section* Unter der Zeile*) or with `/skylyrics phonetic off`.*
+A line in Chinese, Japanese or Korean gets a small second line in Latin letters: **Pinyin** with tone marks for Chinese
+("wǒ ài nǐ"), **Romaji** for Japanese kana ("arigatou") and the **Revised Romanization** for Korean ("saranghaeyo").
+Lines in other scripts get nothing. Everything is worked out on your PC, nothing is sent anywhere: Korean is spelled out
+from its letters by the mod itself (three small tables), Chinese and Japanese kana use the transliteration rules of ICU,
+which Minecraft already ships, so the mod adds no dictionary of its own.
+
+Japanese **kanji** stay as they are: each has several readings that only a large word dictionary can tell apart, which
+would make the mod many megabytes bigger. A Japanese line therefore gets Romaji only when most of it is kana; the kanji
+in it stay, set apart by spaces.
+
+## Translation under the line
+
+*Off until you switch it on:* page *Anzeige*, section *Unter der Zeile*, or `/skylyrics translate on`. Then songs in
+another language than the mod's get their translation as a small, faint second line under every line: with the mod in
+German, English songs (and Spanish, French, Italian, Portuguese, Dutch, Japanese, Korean and Chinese ones) in German;
+with the mod in English, German songs and the others in English. Which language a song is in is told on your PC from
+its words and letters; songs it cannot tell, or in the mod's language, are left alone.
+
+It is off by default because it sends the song's lines to [MyMemory](https://mymemory.translated.net), a translation
+service of Translated srl, one line at a time, and Translated may keep what it gets. MyMemory needs no account or key and
+allows programs to use it this way (one sentence per request, no unusual traffic); without an account it gives about
+5000 characters a day, two or three songs. The mod counts what it sent, stops just below that and goes on the next day;
+a chorus is sent once, and every translated song is kept in `config/lyricsinthesky/translations` and never asked for
+again. When MyMemory does not answer it rests for five minutes. No Google or DeepL page is scraped.
 
 ## Wortgenau: optional unofficial services
 
@@ -451,7 +535,10 @@ Server owners: the protocol with JSON examples and a small Paper plugin is in
 ## Privacy and fair use
 
 - No login needed. The optional Spotify login only reads what is playing (`user-read-currently-playing`,
-  `user-read-playback-state`) and can be disconnected at any time.
+  `user-read-playback-state`), and the songs of a link you preload, and can be disconnected at any time.
+- *Dein Monat in Lyrics* counts on your PC only (`config/lyricsinthesky/recap.json`); nothing of it is ever sent.
+- The translation under the line is off until you switch it on; then the lines of songs in another language go to
+  MyMemory (Translated), one at a time, and may be kept there; no account, e-mail or ID goes with them.
 - No cookies, no analytics, no ads. The unofficial word time services are only asked when you switch them on, at
   most once a second each, with the mod's name as user agent.
 - Lookups on lrclib.net are on from the start, with a note in chat the first time; switch them off in the settings
@@ -464,8 +551,9 @@ Server owners: the protocol with JSON examples and a small Paper plugin is in
   asks it about songs, with their hashes. The tracker keeps per correction only the song hash, the milliseconds
   (for one Hörgenau measured, also how many words it paired and how close), keyed hashes of your installation ID
   and network, no IP addresses and no access log.
-- Lyrics are fetched while playing; the ones found stay on your PC in `config/lyricsinthesky/lyrics`, which
-  you can delete at any time. The mod ships no lyrics. Of songs players' Hörgenau learned, the tracker keeps the
+- Lyrics are fetched while playing, or ahead of time for a playlist you preload; the ones found stay on your PC in
+  `config/lyricsinthesky/lyrics`, which you can delete at any time. Preloading sends Spotify only the link's ID and the
+  lyrics sources what they get when a song plays, one song at a time. The mod ships no lyrics. Of songs players' Hörgenau learned, the tracker keeps the
   word times (song key, names, length, word times, fingerprint of the text, keyed hashes of installation ID and
   network), and the lyrics written down only of songs nobody has the text of; with "Gelerntes teilen" off nothing is
   shared.
@@ -486,6 +574,8 @@ Server owners: the protocol with JSON examples and a small Paper plugin is in
 - The built-in Spotify app is in development mode: besides its owner only five added people can connect.
   Everyone else needs their own Spotify developer app (see above).
 - Livestreams and videos without a known length get no lyrics.
+- Preloading reads at most the first 100 songs of a playlist that is not your own (Spotify's embed page shows no more),
+  and no private playlists.
 - With a shader pack (Iris) the text is drawn on top of the pack's finished image: hills, trees and walls
   still hide it, the pack's own clouds do not. The painted skies give way to the pack's own sky. Tested with
   Complementary Reimagined.

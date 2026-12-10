@@ -44,18 +44,29 @@ final class ArcLine {
         final long appearMs;
         final float jitterY;
         final float rotation;
+        /** How opaque compared with the line: 1, or less for a line under it ({@link SubLines}). */
+        final float alpha;
         float x;
         float y;
 
         Piece(FormattedCharSequence text, float width, float scale, long appearMs, float jitterY, float rotation) {
+            this(text, width, scale, appearMs, jitterY, rotation, 1f);
+        }
+
+        Piece(FormattedCharSequence text, float width, float scale, long appearMs, float jitterY, float rotation,
+                float alpha) {
             this.text = text;
             this.width = width;
             this.scale = scale;
             this.appearMs = appearMs;
             this.jitterY = jitterY;
             this.rotation = rotation;
+            this.alpha = alpha;
         }
     }
+
+    /** Room between the line and a line under it, and between two lines under it, in font pixels. */
+    private static final float SUB_GAP_PX = 2.5f;
 
     final String key;
     private Placements.Placement placement;
@@ -99,6 +110,13 @@ final class ArcLine {
     /** @param horizonMargin degrees the lowest row keeps above the horizon */
     static ArcLine create(String key, String text, long[] wordTimes, Placements.Placement placement, SkyLine.Look look,
             Palette palette, long seed, Font font, Style style, float horizonMargin) {
+        return create(key, text, wordTimes, List.of(), placement, look, palette, seed, font, style, horizonMargin);
+    }
+
+    /** @param subs smaller, fainter lines under it ({@link SubLines}), centred below the line's rows */
+    static ArcLine create(String key, String text, long[] wordTimes, List<SubLines.Sub> subs,
+            Placements.Placement placement, SkyLine.Look look, Palette palette, long seed, Font font, Style style,
+            float horizonMargin) {
         String[] words = text.trim().split("\\s+");
         List<Piece> pieces = new ArrayList<>();
         for (VideoLayout.Group group : VideoLayout.groups(words, seed)) {
@@ -114,7 +132,60 @@ final class ArcLine {
                     (Easing.hash(seed, 300 + index) - 0.5f) * 2.4f, (Easing.hash(seed, 400 + index) - 0.5f) * 5f));
         }
         layout(pieces, font.lineHeight);
+        pieces.addAll(below(pieces, subs, wordTimes.length > 0 ? wordTimes[0] : 0, font, style));
         return new ArcLine(key, placement, look, palette, seed, pieces, font.lineHeight, horizonMargin);
+    }
+
+    /**
+     * The lines under the line as pieces of their own, one per word so background vocals come in word by word: each line
+     * centred under the line's rows, which are already laid out around 0/0, a row more where one is too wide.
+     */
+    private static List<Piece> below(List<Piece> line, List<SubLines.Sub> subs, long lineStartMs, Font font, Style style) {
+        List<Piece> pieces = new ArrayList<>();
+        if (subs.isEmpty()) {
+            return pieces;
+        }
+        float top = 0f;
+        for (Piece piece : line) {
+            top = Math.max(top, piece.y + font.lineHeight * piece.scale);
+        }
+        float gap = GROUP_GAP_PX * SkyLine.wordSpacing * 0.6f;
+        for (SubLines.Sub sub : subs) {
+            top += SUB_GAP_PX;
+            String[] words = sub.words();
+            List<Piece> row = new ArrayList<>();
+            float rowWidth = 0f;
+            for (int i = 0; i < words.length; i++) {
+                Component component = Component.literal(words[i]).withStyle(style);
+                Piece piece = new Piece(component.getVisualOrderText(), font.width(component), sub.scale(),
+                        sub.timeOf(i, lineStartMs), 0f, 0f, sub.alpha());
+                float width = piece.width * piece.scale;
+                if (!row.isEmpty() && rowWidth + width > ROW_WIDTH_PX * 1.2f) {
+                    top += centre(row, rowWidth - gap, top, font.lineHeight);
+                    pieces.addAll(row);
+                    row = new ArrayList<>();
+                    rowWidth = 0f;
+                }
+                row.add(piece);
+                rowWidth += width + gap;
+            }
+            top += centre(row, rowWidth - gap, top, font.lineHeight);
+            pieces.addAll(row);
+        }
+        return pieces;
+    }
+
+    /** Places one row of pieces centred at {@code top}; returns its height. */
+    private static float centre(List<Piece> row, float width, float top, float lineHeight) {
+        float x = -width / 2f;
+        float height = 0f;
+        for (Piece piece : row) {
+            piece.x = x;
+            piece.y = top;
+            x += piece.width * piece.scale + GROUP_GAP_PX * SkyLine.wordSpacing * 0.6f;
+            height = Math.max(height, lineHeight * piece.scale);
+        }
+        return height;
     }
 
     /** Fills rows left to right, each row indented a little more, groups standing on a common baseline. */
@@ -219,7 +290,7 @@ final class ArcLine {
                 continue;
             }
             float in = Easing.outCubic(t / FADE_IN_MS);
-            float alpha = frame.opacity() * in * (1f - leave);
+            float alpha = frame.opacity() * in * (1f - leave) * piece.alpha;
             if (alpha < 0.01f) {
                 continue;
             }

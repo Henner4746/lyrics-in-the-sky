@@ -18,12 +18,16 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Lyrics found before, kept on disk: a song that was found once still has its lyrics when LRCLIB is busy or the
- * connection is gone. One small LRC file per song, the least recently played ones make room after
- * {@link #MAX_ENTRIES}.
+ * connection is gone. One small LRC file per song (and one per source that stood in), the least recently played ones
+ * make room after {@link #MAX_ENTRIES}.
  */
 public final class LyricsCache {
     private static final Logger LOGGER = LoggerFactory.getLogger("lyricsinthesky");
-    static final int MAX_ENTRIES = 1000;
+    /**
+     * Room for a few preloaded playlists besides the songs played: a song takes one to three files of a few KB, so this
+     * stays around 10 MB.
+     */
+    static final int MAX_ENTRIES = 4000;
     private static final String INSTRUMENTAL = "[instrumental]";
 
     private final Path dir;

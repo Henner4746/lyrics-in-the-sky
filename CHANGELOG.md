@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 – not released yet
 
 - **Deezer now keeps its lyrics for subscribers.** Since late 2026 it answers every song asked without an account with
   "Lyrics content is not available with your offer" (tried from Germany and the US). The mod took that for a failure,
@@ -23,6 +23,42 @@
     for players who allow that server's songs.
   - `/skylyrics server` shows the state; `allow`, `deny`, `lyrics <on|off>`, `events <allow|deny>`, `forget`, and
     `off` to ignore every server.
+- **Preload a playlist** (*Playlist vorladen*): paste a Spotify playlist, album or song link on the new page
+  *Vorladen* or use `/skylyrics vorladen <link>` (also `preload`), and the mod fetches the lyrics of every song ahead
+  of time, so they show later without internet. Each song goes through the same lookup as when it plays (same sources,
+  order and checks, word times included), one song at a time with a pause; when LRCLIB is busy it waits as for a song
+  playing, and it stops when LRCLIB stays unreachable. A toast counts the songs, a summary tells how many got word
+  times, lines, only the text or nothing; `/skylyrics vorladen stop` stops.
+  - The song list comes from the Spotify Web API when Spotify is connected (albums, songs and your own playlists in
+    full, no new permission needed), otherwise from Spotify's public embed page, which shows at most the first 100
+    songs of a public playlist; the mod says so when a list may have been cut.
+  - Preloaded songs are found also when the music app names them a little differently (another album, fewer
+    artists): by title, first artist and length, kept in `config/lyricsinthesky/preloaded.json`.
+- **Without a connection** a song now also shows the lines of an extra source or a text without times found before
+  (LRCLIB's text is kept on disk for that), not only LRCLIB's lines and word times.
+- The lyrics kept on disk have room for 4000 entries instead of 1000.
+- **Duets in color:** lyrics that name their singers (TTML `ttm:agent`, from the AMLL database or Better Lyrics) give
+  each singer a color of their own, made from the player's palette by turning it round the color wheel (pale palettes
+  take a tint); lines sung together and lyrics without singers keep the palette. **Background vocals** (`x-bg`) show
+  under their line, smaller and fainter and word by word, in the sky, around you, in all eleven screen looks and the
+  gliding stack; in *Chat* each singer gets a side of their own. The bar takes the singer's color. Kept in the LRC on
+  disk as lines older versions skip.
+- **Phonetic line** (on, switchable on page *Anzeige* or with `/skylyrics lautschrift off`, also `phonetic`): lines in
+  Chinese get Pinyin with tone marks, Japanese kana Romaji and Korean the Revised Romanization, shown under the line in
+  every display and worked out on the PC. Korean comes from the mod's own tables, Chinese and kana from the ICU rules
+  Minecraft ships (no dictionary added to the mod). Japanese kanji stay as they are; a Japanese line gets Romaji only
+  when most of it is kana.
+- **Dein Monat in Lyrics:** a small recap screen of the month, from the menu's start page or with `/skylyrics monat`
+  (also `recap`): the five most played songs, how many songs were heard and how often, how many had lyrics and ran
+  word by word, and how many Hörgenau learned; arrows go to earlier months. A song counts once it played 30 seconds
+  (again when it starts over). The counters stay in `config/lyricsinthesky/recap.json` and are never sent.
+- **Translation under the line** (off until switched on: page *Anzeige*, `/skylyrics uebersetzen on`, also
+  `translate`): songs in another language get a small second line in the mod's language (German songs in English,
+  English and other songs in German), in every display. The language of a song is told on the PC; translations come
+  from MyMemory (translated.net), which needs no key and allows this use, one line per request. Each song is
+  translated once (a chorus only once) and kept in `config/lyricsinthesky/translations`; the mod stays below MyMemory's
+  free 5000 characters a day and goes on the next day, and rests five minutes when MyMemory fails. The setting explains
+  why it is off: the lines go to MyMemory and may be stored there.
 
 ## 1.4.0 – 2026-12-10
 

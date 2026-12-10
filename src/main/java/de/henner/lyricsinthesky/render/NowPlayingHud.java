@@ -328,6 +328,8 @@ public final class NowPlayingHud implements HudElement {
             int index = lyrics.indexAt(timeline.positionMs());
             if (index >= 0 && !lyrics.lines().get(index).text().isBlank()
                     && timeline.positionMs() < lyrics.endOf(index, timeline.durationMs())) {
+                // In a duet the bar takes the colors of the line's singer.
+                palette = SubLines.voiced(palette, lyrics, index);
                 // The lyrics' identity too: word times arriving, or streamer mode switched, change the words at once.
                 key = timeline.trackKey() + "#" + index + "#" + System.identityHashCode(lyrics);
                 if (!key.equals(contentKey)) {
