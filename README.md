@@ -104,6 +104,9 @@ or on the screen in eleven looks.
   other Spotify Connect device.
 - **Streamer mode** hides explicit words in lyrics, titles and artists.
 - **Lyrics kept on your PC**, so a song heard before still has them when a service is offline.
+- **Dein Monat in Lyrics:** a small recap of the month in the game – your most played songs, how many songs you heard,
+  how many had lyrics and ran word by word, and what Hörgenau learned. Counted on your PC only, never sent; on the
+  menu's start page or with `/skylyrics recap`.
 - **Preload a playlist** for the road: paste a Spotify playlist, album or song link and the mod fetches the lyrics of
   every song ahead of time, so they show without internet ([details](#preload-a-playlist-lyrics-without-internet)).
 
@@ -190,6 +193,7 @@ nothing else is contacted: no analytics, no ads, no update check.
 | The sound of your music app: Windows process loopback, on Linux the app's PulseAudio stream (`parec`) | only for Hörgenau, while it is on; kept in memory, briefly a file for whisper.cpp that is deleted right after |
 | `config/lyricsinthesky/lyrics` | lyrics and word times found before or preloaded, up to 4000 entries |
 | `config/lyricsinthesky/translations` | translations of songs, kept so each song is translated only once (only with the translation on) |
+| `config/lyricsinthesky/recap.json` | the counters of *Dein Monat in Lyrics*: per month the songs played (title, artist, how often, whether they had lyrics and word times) and the songs Hörgenau learned; the last 13 months, never sent |
 | `config/lyricsinthesky/preloaded.json` | which songs were preloaded, by title, first artist and length, so they are found when your music app names them a little differently |
 
 ### Online
@@ -280,6 +284,7 @@ after the other, never at once.
 | `/skylyrics share <on\|off>` | Share timing corrections anonymously |
 | `/skylyrics sharelearned <on\|off>` | Share what Hörgenau learned |
 | `/skylyrics spotify <connect\|disconnect>` | Connect or disconnect the optional Spotify account |
+| `/skylyrics recap` | *Dein Monat in Lyrics*: the month's most played songs and counts (also `monat`) |
 | `/skylyrics phonetic <on\|off>` | The phonetic line under Chinese, Japanese and Korean lines (also `lautschrift`; on by default) |
 | `/skylyrics translate <on\|off>` | A translation under each line, into the mod's language (also `uebersetzen`; off by default) |
 | `/skylyrics preload <Spotify link>` · `preload stop` | Fetch the lyrics of a Spotify playlist, album or song ahead of time, for playing without internet; `stop` stops, `preload` alone tells how far it is (also `vorladen`) |
@@ -502,6 +507,7 @@ word. If LRCLIB gets real lines later, they replace what was learned.
 
 - No login needed. The optional Spotify login only reads what is playing (`user-read-currently-playing`,
   `user-read-playback-state`), and the songs of a link you preload, and can be disconnected at any time.
+- *Dein Monat in Lyrics* counts on your PC only (`config/lyricsinthesky/recap.json`); nothing of it is ever sent.
 - The translation under the line is off until you switch it on; then the lines of songs in another language go to
   MyMemory (Translated), one at a time, and may be kept there; no account, e-mail or ID goes with them.
 - No cookies, no analytics, no ads. The unofficial word time services are only asked when you switch them on, at

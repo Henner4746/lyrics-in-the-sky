@@ -630,6 +630,9 @@ public final class GlassMenuScreen extends Screen {
         pageRows.clear();
         if (category == null) {
             pageRows.add(new NowPlaying());
+            pageRows.add(new Action("Dein Monat in Lyrics", "Deine meistgehörten Songs, nur auf deinem PC gezählt",
+                    () -> "Öffnen", () -> minecraft.gui.setScreen(new RecapScreen(this, LyricsInTheSkyClient.recap())),
+                    () -> LyricsInTheSkyClient.recap() != null, null));
             pageRows.add(new Section("Vorlagen · ein Klick, ein ganzer Look"));
             pageRows.add(new PresetGallery(START_PRESETS, true));
             pageRows.add(new Section("Einstellungen"));

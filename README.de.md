@@ -106,6 +106,9 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
   Konsole oder einem anderen Spotify-Connect-Gerät.
 - **Streamer-Modus** versteckt explizite Wörter in Songtexten, Titeln und Künstlern.
 - **Songtexte bleiben auf deinem PC**, damit ein schon gehörter Song sie auch hat, wenn ein Dienst nicht antwortet.
+- **Dein Monat in Lyrics:** ein kleiner Monatsrückblick im Spiel – deine meistgehörten Songs, wie viele Songs du gehört
+  hast, wie viele einen Songtext hatten und Wort für Wort liefen und was Hörgenau gelernt hat. Nur auf deinem PC
+  gezählt, nie verschickt; auf der Startseite des Menüs oder mit `/skylyrics monat`.
 - **Playlist vorladen** für unterwegs: Link einer Spotify-Playlist, eines Albums oder Songs einfügen, und die Mod holt
   die Songtexte aller Songs vorab, damit sie ohne Internet laufen ([mehr](#playlist-vorladen-songtexte-ohne-internet)).
 
@@ -193,6 +196,7 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | Der Ton deines Musikprogramms: Windows Process Loopback, unter Linux sein PulseAudio-Kanal (`parec`) | nur für Hörgenau, solange es an ist; im Arbeitsspeicher, kurz als Datei für whisper.cpp, die gleich danach gelöscht wird |
 | `config/lyricsinthesky/lyrics` | früher gefundene oder vorgeladene Songtexte und Wortzeiten, bis zu 4000 Einträge |
 | `config/lyricsinthesky/translations` | Übersetzungen von Songs, damit jeder Song nur einmal übersetzt wird (nur mit eingeschalteter Übersetzung) |
+| `config/lyricsinthesky/recap.json` | die Zähler von *Dein Monat in Lyrics*: pro Monat die gespielten Songs (Titel, Künstler, wie oft, ob mit Songtext und Wortzeiten) und die von Hörgenau gelernten; die letzten 13 Monate, nie verschickt |
 | `config/lyricsinthesky/preloaded.json` | welche Songs vorgeladen wurden, nach Titel, erstem Künstler und Länge, damit sie gefunden werden, wenn dein Musikprogramm sie etwas anders nennt |
 
 ### Online
@@ -283,6 +287,7 @@ einspringen, werden nacheinander gefragt, nie gleichzeitig.
 | `/skylyrics share <on\|off>` | Timing-Korrekturen anonym teilen |
 | `/skylyrics sharelearned <on\|off>` | teilen, was Hörgenau gelernt hat |
 | `/skylyrics spotify <connect\|disconnect>` | optionales Spotify-Konto verbinden oder trennen |
+| `/skylyrics monat` | *Dein Monat in Lyrics*: die meistgehörten Songs und Zahlen des Monats (auch `recap`) |
 | `/skylyrics lautschrift <on\|off>` | die Lautschrift unter chinesischen, japanischen und koreanischen Zeilen (auch `phonetic`; standardmäßig an) |
 | `/skylyrics uebersetzen <on\|off>` | eine Übersetzung unter jeder Zeile, in die Sprache der Mod (auch `translate`; standardmäßig aus) |
 | `/skylyrics vorladen <Spotify-Link>` · `vorladen stop` | die Songtexte einer Spotify-Playlist, eines Albums oder Songs vorab holen, für unterwegs ohne Internet; `stop` bricht ab, `vorladen` allein sagt, wie weit es ist (auch `preload`) |
@@ -519,6 +524,7 @@ Gelernte.
 - Keine Anmeldung nötig. Der optionale Spotify-Login liest nur, was gerade läuft
   (`user-read-currently-playing`, `user-read-playback-state`), und die Songs eines Links, den du vorlädst, und lässt
   sich jederzeit trennen.
+- *Dein Monat in Lyrics* zählt nur auf deinem PC (`config/lyricsinthesky/recap.json`); davon wird nie etwas verschickt.
 - Die Übersetzung unter der Zeile ist aus, bis du sie einschaltest; dann gehen die Zeilen von Songs in anderer Sprache
   an MyMemory (Translated), eine nach der anderen, und können dort bleiben; kein Konto, keine E-Mail, keine Kennung
   geht mit.

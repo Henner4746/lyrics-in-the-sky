@@ -727,6 +727,11 @@ public final class LyricsController {
         return last.lyrics();
     }
 
+    /** What plays now as the media session or the Spotify account tells it, or {@code null}; never the demo. */
+    public NowPlaying nowPlaying() {
+        return track;
+    }
+
     /** The lyrics found for the song playing now, as they are kept (not hidden for streamer mode); else {@code null}. */
     public Lyrics currentLyrics() {
         NowPlaying now = track;

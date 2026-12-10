@@ -27,6 +27,10 @@
   every display and worked out on the PC. Korean comes from the mod's own tables, Chinese and kana from the ICU rules
   Minecraft ships (no dictionary added to the mod). Japanese kanji stay as they are; a Japanese line gets Romaji only
   when most of it is kana.
+- **Dein Monat in Lyrics:** a small recap screen of the month, from the menu's start page or with `/skylyrics monat`
+  (also `recap`): the five most played songs, how many songs were heard and how often, how many had lyrics and ran
+  word by word, and how many Hörgenau learned; arrows go to earlier months. A song counts once it played 30 seconds
+  (again when it starts over). The counters stay in `config/lyricsinthesky/recap.json` and are never sent.
 - **Translation under the line** (off until switched on: page *Anzeige*, `/skylyrics uebersetzen on`, also
   `translate`): songs in another language get a small second line in the mod's language (German songs in English,
   English and other songs in German), in every display. The language of a song is told on the PC; translations come
