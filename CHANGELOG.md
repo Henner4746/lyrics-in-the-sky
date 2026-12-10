@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **More sources where LRCLIB falls short** (on, each can be switched off on the page *Quellen*, with
+  `/skylyrics extras off` or `/skylyrics source <name> off`; a note in chat the first time):
+  - word times from the open **AMLL TTML Database** on GitHub: its index is fetched at most once a day and searched on
+    your PC, and its word times are checked against LRCLIB's lines like any service's;
+  - **lines with times from QQ Music, then NetEase**, only when LRCLIB has no lyrics with times, no service has word
+    times and no other player learned the song; same title, one shared artist and a length within three seconds, or
+    nothing. Credits, title lines, "pure music" placeholders and lines after the song's end are left out. QQ Music's
+    encrypted word times are not used;
+  - **the text from lyrics.ovh**, spread over the song ("≈"), only when nobody has times and LRCLIB has no text either;
+    asked only for a song its own search found with the same title, artist and length.
+- They are asked one at a time, rest five minutes after a failure, and "nothing found" is kept for two weeks per set
+  of sources. What they found is kept apart, so LRCLIB is asked first again next time. `/skylyrics status` names the
+  source ("lines from QQ Music", "text from lyrics.ovh", "word by word, AMLL").
+
 ## 1.3.0 – 2026-12-01
 
 The first full release since 1.2.2. It brings together everything from the 1.3.0 development builds listed below.

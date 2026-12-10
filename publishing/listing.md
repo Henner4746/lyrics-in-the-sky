@@ -41,6 +41,7 @@ Questions, bugs or ideas? Join the [Discord](https://discord.gg/SkXGJ983ez) – 
 - A "now playing" bar you can drag anywhere, in four looks (pill, karaoke, plain, title only), with an optional progress line, artist, equalizer and the sung word highlighted
 - Timing per song: a song that runs early or late is fixed with one slider; what Hörgenau measured applies for everyone at once, corrections by hand once many players agree (see below)
 - More songs word by word with *Wortgenau*: optional word-time services, off until you switch them on (see below)
+- More songs with lyrics at all: where lrclib.net has nothing, QQ Music and NetEase stand in with lines, lyrics.ovh with the text, and the open AMLL database adds word times (on, each can be switched off; see below)
 - *Hörgenau* (Windows and Linux, optional): a speech AI listens on your PC and times songs no service has timed – also when you hear them in parts on different days – and checks that word-timed songs are in sync with what you hear (see below); a short introduction explains it once
 - Streamer mode: explicit words in lyrics, titles and artists shown as "F***"
 - Works without any login for music on your PC; an optional Spotify login also covers your phone, console or other Spotify Connect devices
@@ -88,6 +89,11 @@ This mod connects to the internet. Everything it sends, and to whom, is listed h
 **On from the start** (each with a note in chat the first time, and a switch to turn it off):
 
 - **lrclib.net:** the title, artist, album and length of the song that is playing, to look up its lyrics. Lyrics that were found are kept on your PC in `config/lyricsinthesky/lyrics` (up to 1000 songs); delete the folder at any time. Off: `/skylyrics lrclib off`.
+- **Extra sources** where lrclib.net falls short, one request at a time; all off with `/skylyrics extras off`, one by one with `/skylyrics source <name> off`:
+  - AMLL TTML Database (a community collection of word-timed lyrics on GitHub): its index from `raw.githubusercontent.com` at most once a day, searched on your PC, then only the file of a song that is in it; nothing about the song playing is sent
+  - QQ Music (unofficial interface, lines with times): artist and title to `c.y.qq.com`, only when nothing better has the song
+  - NetEase Cloud Music (unofficial interface, lines with times): artist and title to `music.163.com`, only when nothing better has the song
+  - lyrics.ovh (text without times): artist and title to `api.lyrics.ovh`, only when nobody has times and lrclib.net has no text
 - **Timing tracker on henrik.click** (run by the mod's author): for every song with lyrics the mod asks for its correction (the song ID, a hash of artist, title and the first lines). When you correct a song's timing, or Hörgenau measures it, it sends the song ID, the correction in milliseconds (for a measurement also how many words were paired and how close) and a random installation ID. A Hörgenau measurement applies to everyone at once, corrections by hand once many players agree. The tracker keeps keyed hashes of the installation ID and network, no IP addresses and no access log. Sending off: "Share corrections" in the settings or `/skylyrics share off`.
 
 **Only when you switch them on:**

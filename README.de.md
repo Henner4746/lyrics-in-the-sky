@@ -53,6 +53,9 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
   Spulen im Lied zeigt sich sofort.
 - **Wortgenau** (optional): sechs Dienste, die jedes Wort timen, für viel mehr Songs Wort für Wort
   ([Details](#wortgenau-optionale-inoffizielle-dienste)).
+- **Weitere Quellen** (an, jede einzeln abschaltbar): Wortzeiten aus der offenen AMLL-TTML-Datenbank und, wo sonst
+  niemand einen Song hat, Zeilen mit Zeiten von QQ Music und NetEase oder der bloße Text von lyrics.ovh
+  ([Details](#weitere-quellen-wo-lrclib-nicht-reicht)).
 - **Hörgenau** (optional, Windows und Linux): eine Sprach-KI auf deinem PC timt Songs, die niemand getimt hat, und
   prüft den Sync von Songs mit Wortzeiten ([Details](#hörgenau-mithören-für-songs-die-kein-dienst-kennt)).
 - **Timing pro Song** mit einem Regler oder zwei Tasten; Korrekturen, auf die sich viele Spieler geeinigt haben,
@@ -183,6 +186,10 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | Dienst | Adresse | Wofür | Wann | Was er bekommt |
 |---|---|---|---|---|
 | [LRCLIB](https://lrclib.net) | `lrclib.net` | synchrone Songtexte (Zeilen) | von Anfang an an; `/skylyrics lrclib off` | Titel, Künstler, Album, Länge |
+| [AMLL TTML DB](https://github.com/amll-dev/amll-ttml-db) | `raw.githubusercontent.com` | Wortzeiten aus einer Gemeinschafts-Sammlung | von Anfang an an; `/skylyrics source amll off` | nichts über den Song: das Verzeichnis wird höchstens einmal am Tag geholt und auf deinem PC durchsucht, dann nur die Datei eines Songs, der darin steht |
+| QQ Music | `c.y.qq.com` | Zeilen mit Zeiten, nur wo sonst niemand den Song hat | von Anfang an an; `/skylyrics source qqmusic off` | Künstler und Titel |
+| NetEase Cloud Music (Zeilen) | `music.163.com` | Zeilen mit Zeiten, nur wo sonst niemand den Song hat | von Anfang an an; `/skylyrics source neteaselines off` | Künstler und Titel |
+| [lyrics.ovh](https://lyrics.ovh) | `api.lyrics.ovh` | der Text ohne Zeiten, nur wo niemand Zeiten und lrclib.net keinen Text hat | von Anfang an an; `/skylyrics source lyricsovh off` | Künstler und Titel |
 | Deezer | `api.deezer.com`, `auth.deezer.com`, `pipe.deezer.com` | Wortzeiten (Deezers Songtexte sind die von Musixmatch) | Wortgenau, aus bis du es einschaltest | Künstler und Titel, dann Deezers Song-ID; eine anonyme Sitzung, die nur im Speicher liegt |
 | LyricsPlus | `lyricsplus.prjktla.my.id` | Wortzeiten von Apple Music und QQ Music; springt mit Zeilen ein, wenn LRCLIB keinen Text hat | Wortgenau | Titel, Künstler, Album, Länge |
 | NetEase Cloud Music | `music.163.com` | Wortzeiten („YRC“) | Wortgenau | Künstler und Titel |
@@ -197,11 +204,15 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | was auf deinem Konto läuft, auf jedem Gerät | nur, wenn du Spotify verbunden hast | die Anmeldung (Authorization Code + PKCE, kein Client-Secret) und die Frage, was gerade läuft; Rechte `user-read-currently-playing`, `user-read-playback-state` |
 
 Die inoffiziellen Dienste werden jeder höchstens einmal pro Sekunde gefragt, mit dem Namen der Mod als User-Agent,
-ohne Cookies oder Schlüssel. Ein Dienst, der nicht antwortet, hat fünf Minuten Pause.
+ohne Cookies oder Schlüssel. Ein Dienst, der nicht antwortet, hat fünf Minuten Pause. Die weiteren Quellen, die
+einspringen, werden nacheinander gefragt, nie gleichzeitig.
 
 ### Danke
 
 - [LRCLIB](https://lrclib.net) und allen, die dort Songtexte timen.
+- Den weiteren Quellen: der [AMLL TTML Database](https://github.com/amll-dev/amll-ttml-db) und allen, die dafür
+  Songtexte timen (CC0 für das, was ihre Mitwirkenden gemacht haben), QQ Music, NetEase Cloud Music und
+  [lyrics.ovh](https://lyrics.ovh). Keine von ihnen gehört zu dieser Mod.
 - Den Diensten hinter Wortgenau: Deezer und Musixmatch, dem LyricsPlus-Server des Projekts YouLy+ (Apple Music, QQ
   Music), NetEase Cloud Music, Kugou Music, SyncLRC und [Better Lyrics](https://better-lyrics.boidu.dev/). Keiner von
   ihnen gehört zu dieser Mod; sie nutzt, was sie offen anbieten, und nur, wenn du es einschaltest.
@@ -250,6 +261,8 @@ ohne Cookies oder Schlüssel. Ein Dienst, der nicht antwortet, hat fünf Minuten
 | `/skylyrics lrclib <on\|off>` | Abfrage bei lrclib.net erlauben oder verbieten |
 | `/skylyrics wortgenau <on\|off>` | alle Wortzeit-Dienste auf einmal (auch `grauzone`; standardmäßig aus) |
 | `/skylyrics source <deezer\|lyricsplus\|netease\|kugou\|synclrc\|betterlyrics> <on\|off>` | einzelne Wortzeit-Dienste |
+| `/skylyrics extras <on\|off>` | alle weiteren Quellen auf einmal (standardmäßig an) |
+| `/skylyrics source <amll\|qqmusic\|neteaselines\|lyricsovh> <on\|off>` | einzelne weitere Quellen |
 | `/skylyrics hoergenau <on\|off>` | Hörgenau, die Sprach-KI auf deinem PC |
 | `/skylyrics share <on\|off>` | Timing-Korrekturen anonym teilen |
 | `/skylyrics sharelearned <on\|off>` | teilen, was Hörgenau gelernt hat |
@@ -281,7 +294,8 @@ flowchart LR
   Songtexte bleiben in `config/lyricsinthesky/lyrics` (bis zu 1000 Songs), damit ein schon gehörter Song sie auch
   hat, wenn LRCLIB gerade nicht antwortet. Findet die genaue Abfrage nichts, versucht die Mod den Titel ohne
   Versionszusatz („- Remastered 2009“, „(Single Mix)“), dann eine freie Suche. Hat LRCLIB nur den Text ohne Zeiten,
-  wird er über den Song verteilt (markiert mit „≈“).
+  wird er über den Song verteilt (markiert mit „≈“). Hat LRCLIB nichts, springen die
+  [weiteren Quellen](#weitere-quellen-wo-lrclib-nicht-reicht) ein.
 - **Timing pro Song:** Läuft der Text eines Songs zu früh oder zu spät, lässt er sich einzeln korrigieren. Diese
   Korrekturen werden anonym mit einem kleinen Tracker auf `henrik.click/lyrics-sync` geteilt (Quelltext in
   [`tracker/`](https://github.com/Henner4746/lyrics-in-the-sky/tree/lyricsplus/tracker)). Was Hörgenau bei einem Spieler gemessen hat, gilt sofort für alle, solange keine andere
@@ -295,6 +309,30 @@ flowchart LR
   Wörter um dich herum stehen 5 bis 9 Blöcke entfernt fest in der Welt und werden zuletzt über allem gezeichnet. Die
   gemalten Himmel entstehen in einem Hintergrund-Thread und werden im Himmels-Durchgang auf eine Kuppel gezeichnet, vor
   den Songtexten.
+
+## Weitere Quellen: wo LRCLIB nicht reicht
+
+*Von Anfang an an; alle auf einmal aus mit „Weitere Quellen“ auf der Seite* Quellen *oder `/skylyrics extras off`,
+einzeln dort und mit `/skylyrics source <name> off`.* Sie ersetzen nie Songtexte mit Zeiten von LRCLIB oder Wortzeiten
+eines Dienstes; sie füllen nur Lücken, in dieser Reihenfolge:
+
+1. **Wortzeiten aus der [AMLL TTML Database](https://github.com/amll-dev/amll-ttml-db)**, einer Gemeinschafts-Sammlung
+   auf GitHub, vor allem chinesische und japanische Songs. Ihr Verzeichnis wird höchstens einmal am Tag geholt und auf
+   deinem PC durchsucht; nur für einen Song, der unter gleichem Titel und Künstler darin steht, wird seine eine Datei
+   geholt. Ihre Wortzeiten werden wie die jedes Wortzeit-Dienstes gegen die Zeilen von LRCLIB geprüft.
+2. **Zeilen mit Zeiten von QQ Music, dann NetEase Cloud Music**, nur wenn LRCLIB keine Songtexte mit Zeiten hat, kein
+   Dienst Wortzeiten hat und kein anderer Spieler den Song gelernt hat. Sie bekommen Künstler und Titel und werden nur
+   für denselben Titel, einen gemeinsamen Künstler und eine Länge bis drei Sekunden daneben genommen; Credits, eine
+   Zeile mit dem Songnamen, Platzhalter wie „reine Musik“ und Zeilen nach dem Songende fallen weg. QQ Musics
+   verschlüsselte Wortzeiten werden nicht benutzt.
+3. **Der Text von lyrics.ovh**, nur wenn niemand Zeiten und auch LRCLIB keinen Text hat. Dessen eigene Suche muss den
+   Song mit gleichem Titel, Künstler und gleicher Länge zuerst finden. Der Text wird über den Song verteilt (markiert
+   mit „≈“), und Hörgenau kann ihn durch Mithören timen.
+
+Was eine weitere Quelle gefunden hat, liegt getrennt von den Songtexten von LRCLIB; beim nächsten Mal wird LRCLIB
+wieder zuerst gefragt und übernimmt, sobald es den Song hat. `/skylyrics status` nennt die Quelle. QQ Music und
+NetEase sind inoffizielle Schnittstellen („Grauzone“) wie die Dienste hinter Wortgenau; sie können sich jederzeit
+ändern oder wegfallen.
 
 ## Wortgenau: optionale inoffizielle Dienste
 
@@ -400,6 +438,9 @@ Gelernte.
   einschaltest, jeder höchstens einmal pro Sekunde und mit dem Namen der Mod als User-Agent.
 - Abfragen bei lrclib.net sind von Anfang an an, beim ersten Mal mit Hinweis im Chat; abschalten in den Einstellungen
   oder mit `/skylyrics lrclib off`.
+- Die weiteren Quellen (AMLL, QQ Music, NetEase-Zeilen, lyrics.ovh) sind ebenfalls von Anfang an an, beim ersten Mal
+  mit Hinweis im Chat; sie bekommen Künstler und Titel nur, wo lrclib.net nicht reicht, eine Anfrage nach der
+  anderen. Abschalten mit „Weitere Quellen“ in den Einstellungen oder `/skylyrics extras off`.
 - Das Teilen von Timing-Korrekturen ist von Anfang an an, beim ersten Mal mit Hinweis im Chat; abschalten mit
   „Teilen“ in den Einstellungen oder `/skylyrics share off`, dann geht nichts von dir an den Tracker; gefragt
   wird er trotzdem, mit den Prüfsummen der Songs. Der Tracker speichert pro Korrektur nur die Song-Prüfsumme, die
