@@ -202,6 +202,7 @@ Stellen unten, und sonst wird nichts kontaktiert: keine Statistik, keine Werbung
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `github.com` (Release b5454) | das Sprach-KI-Programm für Hörgenau, Windows-Build | einmal, wenn du Hörgenau einschaltest | nichts; der Download wird gegen eine feste Prüfsumme geprüft |
 | Whisper-Modell | `huggingface.co/ggerganov/whisper.cpp` | das Modell *Schnell* (small) oder *Genau* (large-v3-turbo, 574 MB) | einmal, wenn du Hörgenau einschaltest oder das Modell wechselst | nichts; gegen eine feste Prüfsumme geprüft |
 | Spotify Web API | `accounts.spotify.com`, `api.spotify.com` | was auf deinem Konto läuft, auf jedem Gerät | nur, wenn du Spotify verbunden hast | die Anmeldung (Authorization Code + PKCE, kein Client-Secret) und die Frage, was gerade läuft; Rechte `user-read-currently-playing`, `user-read-playback-state` |
+| Der Minecraft-Server, auf dem du spielst | seine Plugin-Kanäle `lyricsinthesky:*` | was du hörst, vom Server gezeigt; seine Karaoke-Songs | nur auf einem Server, der sich dort meldet, und erst, nachdem du es für diesen Server erlaubt hast; `/skylyrics server off` | die Version der Mod und deine Antworten; wenn erlaubt Interpret, Titel, Album, Länge, Position, läuft oder pausiert, ein Song beginnt, ein Song, den Hörgenau gelernt hat; die gesungene Zeile nur mit `/skylyrics server lyrics on` |
 
 Die inoffiziellen Dienste werden jeder höchstens einmal pro Sekunde gefragt, mit dem Namen der Mod als User-Agent,
 ohne Cookies oder Schlüssel. Ein Dienst, der nicht antwortet, hat fünf Minuten Pause. Die weiteren Quellen, die
@@ -267,6 +268,12 @@ einspringen, werden nacheinander gefragt, nie gleichzeitig.
 | `/skylyrics share <on\|off>` | Timing-Korrekturen anonym teilen |
 | `/skylyrics sharelearned <on\|off>` | teilen, was Hörgenau gelernt hat |
 | `/skylyrics spotify <connect\|disconnect>` | optionales Spotify-Konto verbinden oder trennen |
+| `/skylyrics server` | was der Server, auf dem du bist, darf (siehe [Server](#server-was-du-hörst-karaoke-für-alle)) |
+| `/skylyrics server <allow\|deny>` | ob der Server, auf dem du bist, sehen darf, was du hörst |
+| `/skylyrics server lyrics <on\|off>` | erlaubten Servern auch die gesungene Zeile schicken (standardmäßig aus) |
+| `/skylyrics server events <allow\|deny>` | ob der Server, auf dem du bist, Songs an deinem Himmel zeigen darf (Karaoke) |
+| `/skylyrics server <on\|off>` | Server fragen lassen, oder jeden Server übergehen und gar nichts senden |
+| `/skylyrics server forget` | die Antworten für alle Server vergessen, jeder fragt wieder |
 
 **Tasten** (unter *Steuerung → Lyrics in the Sky*): Einstellungen (**rechte Umschalttaste**), dazu
 standardmäßig unbelegt: Lyrics ein/aus, Lyrics 100 ms früher, Lyrics 100 ms später. Läuft ein Song mit
@@ -430,6 +437,30 @@ Gelernte.
   kleiner Hinweis in der Ecke sagt, was es gerade tut; während es den laufenden Song aufnimmt, ist das Symbol der
   Leiste ein rotes Aufnahmelicht.
 
+## Server: was du hörst, Karaoke für alle
+
+*Im Testbau, noch nicht veröffentlicht. Kein Server bekommt etwas, bevor du es dort erlaubst.* Ein Server kann über
+drei Plugin-Kanäle mit der Mod sprechen: `lyricsinthesky:hello`, `lyricsinthesky:nowplaying` und
+`lyricsinthesky:event`. Die Mod bleibt still, bis sich ein Server darüber meldet; auf allen anderen Servern ändert sich
+nichts.
+
+- **Einmal pro Server gefragt:** *„Dieser Server (lennosmp.de) möchte sehen, was du gerade hörst – [Erlauben]
+  [Nein]“*. Die Antwort gilt pro Serveradresse. Bis du auf Erlauben klickst, erfährt der Server nur, dass die Mod da
+  ist.
+- **Was ein erlaubter Server bekommt:** Interpret, Titel, Album, Länge, Position und ob die Musik läuft, wenn der Song
+  wechselt, pausiert, weiterläuft oder springt, höchstens alle 3 Sekunden; dazu kleine Events: ein Song beginnt,
+  Hörgenau hat einen Song gelernt. Nie dein Konto, dein Musikprogramm oder irgendeine ID. Im Streamer-Modus sind
+  explizite Wörter versteckt, wie auf deinem Bildschirm.
+- **Die gesungene Zeile** geht nur mit `/skylyrics server lyrics on` mit (standardmäßig aus), an alle erlaubten Server.
+- **Karaoke:** Ein Server kann einen Song für alle abspielen. Die Mod sucht den Songtext wie bei deiner eigenen Musik
+  und zeigt ihn synchron am Himmel; den Ton liefert der Server. Beim ersten Mal fragt die Mod, ob dieser Server Songs
+  an deinem Himmel zeigen darf.
+- **Alles aus:** `/skylyrics server off` übergeht jeden Server; dann antwortet die Mod nicht einmal. `/skylyrics server`
+  zeigt, was der Server, auf dem du bist, darf.
+
+Für Server-Betreiber: das Protokoll mit JSON-Beispielen und einem kleinen Paper-Plugin steht in
+[docs/server-protocol.de.md](docs/server-protocol.de.md).
+
 ## Datenschutz und faire Nutzung
 
 - Keine Anmeldung nötig. Der optionale Spotify-Login liest nur, was gerade läuft
@@ -451,6 +482,9 @@ Gelernte.
   gelernt hat, speichert der Tracker die Wortzeiten (Song-Prüfsumme, Namen, Länge, Wortzeiten, Fingerabdruck des
   Textes, gesalzene Prüfsummen von Installations-Kennung und Netz) und das Abgeschriebene nur bei Songs, deren Text
   niemand hat; mit „Gelerntes teilen“ aus wird nichts geteilt.
+- Minecraft-Server bekommen nichts über deine Musik, außer sie melden sich auf den Kanälen der Mod und du erlaubst es
+  für diesen Server; die gesungene Zeile braucht einen eigenen Schalter. `/skylyrics server off` lässt die Mod gegenüber
+  jedem Server schweigen.
 - Nicht verbunden mit Mojang, Microsoft, Spotify, Amazon, LRCLIB oder einem der Dienste unter
   [Quellen](#quellen-alles-womit-die-mod-spricht).
 
