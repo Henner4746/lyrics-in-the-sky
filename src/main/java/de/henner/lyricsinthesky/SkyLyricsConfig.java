@@ -194,6 +194,12 @@ public final class SkyLyricsConfig {
      */
     public static final List<String> WORD_SOURCES = List.of("deezer", "lyricsplus", "netease", "kugou", "synclrc",
             "betterlyrics");
+    /**
+     * More sources, on unless the player switches them off: word times from the open AMLL TTML database, and where
+     * nothing better has a song, lines with times from QQ Music and NetEase, then the bare text from lyrics.ovh, in this
+     * order. They never replace lyrics with times from LRCLIB or word times from a service.
+     */
+    public static final List<String> EXTRA_SOURCES = List.of("amll", "qqmusic", "neteaselines", "lyricsovh");
 
     public boolean enabled = true;
     /** One of {@link #MODES}. */
@@ -208,6 +214,10 @@ public final class SkyLyricsConfig {
     public boolean lrclibNoticeShown = false;
     /** The {@link #WORD_SOURCES} switched on; none unless the player switched them on ("Wortgenau"). */
     public List<String> wordSources = new ArrayList<>();
+    /** The {@link #EXTRA_SOURCES} the player switched off; none at first, and ones added later start switched on. */
+    public List<String> extraSourcesOff = new ArrayList<>();
+    /** The one-time chat note on what the extra sources get has been shown. */
+    public boolean extraSourcesNoticeShown = false;
     /**
      * "Hoergenau": songs no service has timed are listened to on this PC and timed by whisper.cpp. On Windows and Linux;
      * off unless switched on, which downloads the model once, and on Windows whisper.cpp too.
@@ -528,6 +538,8 @@ public final class SkyLyricsConfig {
         }
         sources.retainAll(WORD_SOURCES);
         wordSources = new ArrayList<>(WORD_SOURCES.stream().filter(sources::contains).toList());
+        Set<String> off = new LinkedHashSet<>(extraSourcesOff == null ? List.of() : extraSourcesOff);
+        extraSourcesOff = new ArrayList<>(EXTRA_SOURCES.stream().filter(off::contains).toList());
     }
 
     private static float within(float value, float min, float max, float fallback) {
@@ -556,6 +568,35 @@ public final class SkyLyricsConfig {
             sources.remove(name);
         }
         wordSources = new ArrayList<>(WORD_SOURCES.stream().filter(sources::contains).toList());
+    }
+
+    /** Whether any of the {@link #EXTRA_SOURCES} is on: the switch "Weitere Quellen". */
+    public boolean extraSources() {
+        return extraSourcesOff.size() < EXTRA_SOURCES.size();
+    }
+
+    /** The main switch of the extra sources: all on, or all off. */
+    public void setExtraSources(boolean on) {
+        extraSourcesOff = new ArrayList<>(on ? List.of() : EXTRA_SOURCES);
+    }
+
+    public boolean extraSource(String name) {
+        return EXTRA_SOURCES.contains(name) && !extraSourcesOff.contains(name);
+    }
+
+    public void setExtraSource(String name, boolean on) {
+        Set<String> off = new LinkedHashSet<>(extraSourcesOff);
+        if (on) {
+            off.remove(name);
+        } else {
+            off.add(name);
+        }
+        extraSourcesOff = new ArrayList<>(EXTRA_SOURCES.stream().filter(off::contains).toList());
+    }
+
+    /** The {@link #EXTRA_SOURCES} switched on, in their order. */
+    public List<String> enabledExtraSources() {
+        return EXTRA_SOURCES.stream().filter(this::extraSource).toList();
     }
 
     public void applyPreset(String preset) {

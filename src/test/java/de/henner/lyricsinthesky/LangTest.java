@@ -74,6 +74,11 @@ class LangTest {
             names.add(WordSourceInfo.hint(source));
             names.add("Wortzeiten von " + WordSourceInfo.label(source));
         }
+        for (String source : SkyLyricsConfig.EXTRA_SOURCES) {
+            names.add(WordSourceInfo.hint(source));
+            names.add("Weitere Quelle " + WordSourceInfo.label(source));
+        }
+        names.add(WordSourceInfo.label("neteaselines"));
         Map<String, String> english = Lang.dictionary();
         for (String name : names) {
             assertTrue(english.containsKey(name), "no English for " + name);

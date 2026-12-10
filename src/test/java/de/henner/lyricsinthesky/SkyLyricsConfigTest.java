@@ -36,6 +36,32 @@ class SkyLyricsConfigTest {
     }
 
     @Test
+    void extraSourcesAreOnUnlessSwitchedOffAndNewOnesStartOn(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("lyricsinthesky.json");
+        // Settings from before the extra sources: all of them on, the word time services still off.
+        Files.writeString(file, "{\"style\": \"elegant\"}", StandardCharsets.UTF_8);
+        SkyLyricsConfig config = SkyLyricsConfig.load(file);
+        assertEquals(SkyLyricsConfig.EXTRA_SOURCES, config.enabledExtraSources());
+        assertEquals(true, config.extraSources());
+        assertEquals(false, config.wordTimes());
+        config.setExtraSource("qqmusic", false);
+        config.save();
+        SkyLyricsConfig again = SkyLyricsConfig.load(file);
+        assertEquals(false, again.extraSource("qqmusic"));
+        assertEquals(java.util.List.of("amll", "neteaselines", "lyricsovh"), again.enabledExtraSources());
+        // Unknown names are dropped; what is not listed as off is on.
+        Files.writeString(file, "{\"extraSourcesOff\": [\"lyricsovh\", \"somewhere\"]}", StandardCharsets.UTF_8);
+        SkyLyricsConfig older = SkyLyricsConfig.load(file);
+        assertEquals(java.util.List.of("lyricsovh"), older.extraSourcesOff);
+        assertEquals(true, older.extraSource("amll"));
+        assertEquals(false, older.extraSource("somewhere"));
+        older.setExtraSources(false);
+        assertEquals(false, older.extraSources());
+        older.setExtraSources(true);
+        assertEquals(SkyLyricsConfig.EXTRA_SOURCES, older.enabledExtraSources());
+    }
+
+    @Test
     void wordSpacingStaysInRangeAndPresetsSetItBack(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("lyricsinthesky.json");
         // Settings from before the option: as designed.

@@ -9,6 +9,8 @@ import de.henner.lyricsinthesky.lyrics.LyricsCache;
 import de.henner.lyricsinthesky.lyrics.LyricsPlusClient;
 import de.henner.lyricsinthesky.lyrics.SongId;
 import de.henner.lyricsinthesky.lyrics.Spelling;
+import de.henner.lyricsinthesky.lyrics.StandInFinder;
+import de.henner.lyricsinthesky.lyrics.StandInSource;
 import de.henner.lyricsinthesky.lyrics.WordTimeFinder;
 import de.henner.lyricsinthesky.nowplaying.NowPlaying;
 import de.henner.lyricsinthesky.nowplaying.NowPlayingSource;
@@ -78,6 +80,10 @@ public final class LyricsController {
     private final WordTimeFinder wordTimeFinder;
     /** Also stands in line by line when LRCLIB has no lyrics and no service has word times. */
     private final LyricsPlusClient lyricsPlus;
+    /** Extra sources with lines (QQ Music, NetEase), asked when nothing better has the song. */
+    private final StandInFinder standInLines;
+    /** Extra sources with the bare text (lyrics.ovh), asked last, when not even LRCLIB has the text. */
+    private final StandInFinder standInText;
     /** Songs found before, so they still have lyrics when LRCLIB is busy or offline. */
     private final LyricsCache saved;
     private final SkyLyricsConfig config;
@@ -111,12 +117,14 @@ public final class LyricsController {
     private volatile Hoergenau hoergenau;
 
     public LyricsController(NowPlayingSource source, LrclibClient lrclib, WordTimeFinder wordTimeFinder,
-            LyricsPlusClient lyricsPlus, LyricsCache saved, SkyLyricsConfig config, SongTimings timings,
-            TimingTracker tracker) {
+            LyricsPlusClient lyricsPlus, StandInFinder standInLines, StandInFinder standInText, LyricsCache saved,
+            SkyLyricsConfig config, SongTimings timings, TimingTracker tracker) {
         this.source = source;
         this.lrclib = lrclib;
         this.wordTimeFinder = wordTimeFinder;
         this.lyricsPlus = lyricsPlus;
+        this.standInLines = standInLines;
+        this.standInText = standInText;
         this.saved = saved;
         this.config = config;
         this.timings = timings;
@@ -274,10 +282,21 @@ public final class LyricsController {
                     LOGGER.info("Lyrics for '{}' by '{}': FOUND (learned by another player)", now.title(), now.artist());
                     return;
                 }
-                // Last: the text without times, spread over the song. Not kept on disk, so timed lyrics that turn up
-                // later on LRCLIB are found next time.
+                // Then lines with times from the extra sources (QQ Music, NetEase): nothing with word times has the song.
+                Optional<Lyrics> lines = extraStandIn(standInLines, key + "\u0000lines-standin", now);
+                if (lines.isPresent()) {
+                    cache.put(key, new CacheEntry(lines, LookupState.FOUND, System.currentTimeMillis()));
+                    LOGGER.info("Lyrics for '{}' by '{}': FOUND (lines from an extra source, LRCLIB has none)", now.title(),
+                            now.artist());
+                    return;
+                }
+                // Last: the text without times, spread over the song, LRCLIB's or else an extra source's. LRCLIB's is
+                // not kept on disk, so timed lyrics that turn up later on LRCLIB are found next time.
                 Optional<Lyrics> rough = lookup.plain().map(text -> Lyrics.estimated(text, now.durationMs()))
                         .filter(found -> !found.isEmpty());
+                if (rough.isEmpty()) {
+                    rough = extraStandIn(standInText, key + "\u0000text-standin", now);
+                }
                 if (rough.isPresent()) {
                     cache.put(key, new CacheEntry(rough, LookupState.FOUND, System.currentTimeMillis()));
                     LOGGER.info("Lyrics for '{}' by '{}': FOUND (text without times, spread over the song)", now.title(),
@@ -373,11 +392,53 @@ public final class LyricsController {
     }
 
     /**
-     * With word time services switched on: looks for word times of the same recording in the background and swaps them
-     * in while the song plays. The lyrics shown meanwhile are LRCLIB's, with estimated word times.
+     * The extra sources of one finder that the player left on, asked one after the other where nothing better has the
+     * song. What they found is kept apart from LRCLIB's lyrics like the word time stand-ins, so LRCLIB is still asked
+     * first next time and its lyrics take over once they exist; "nothing found" is kept for two weeks per set of
+     * sources asked.
+     */
+    private Optional<Lyrics> extraStandIn(StandInFinder finder, String savedKey, NowPlaying now) {
+        Set<String> enabled = new LinkedHashSet<>(config.enabledExtraSources());
+        enabled.retainAll(finder.sources().stream().map(StandInSource::key).toList());
+        if (enabled.isEmpty() || now.durationMs() <= 0) {
+            return Optional.empty();
+        }
+        Optional<String> known = saved.read(savedKey);
+        if (known.isPresent()) {
+            if (WordTimeFinder.recentlyNone(known.get(), LocalDate.now(), enabled)) {
+                return Optional.empty();
+            }
+            Optional<String> from = StandInFinder.sourceOf(known.get());
+            Lyrics lyrics = Lyrics.parseLrc(known.get());
+            if (from.isPresent() && enabled.contains(from.get()) && !lyrics.isEmpty()) {
+                return Optional.of(lyrics);
+            }
+        }
+        try {
+            StandInFinder.Outcome outcome = finder.find(now, enabled);
+            if (outcome.found().isPresent()) {
+                StandInFinder.Found found = outcome.found().get();
+                saved.write(savedKey, found.lrc());
+                LOGGER.info("{} stands in for '{}' by '{}'", WordSourceInfo.shortLabel(found.source()), now.title(),
+                        now.artist());
+                return Optional.of(Lyrics.parseLrc(found.lrc()));
+            }
+            if (outcome.complete()) {
+                saved.write(savedKey, WordTimeFinder.noneMarker(LocalDate.now(), enabled));
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * With word time services switched on (or the AMLL database, which is on unless switched off): looks for word times
+     * of the same recording in the background and swaps them in while the song plays. The lyrics shown meanwhile are
+     * LRCLIB's, with estimated word times.
      */
     private void refine(String key, NowPlaying now, Lyrics found) {
-        if (!config.wordTimes() || found.isInstrumental() || found.hasWordTiming()) {
+        if (enabledSources().isEmpty() || found.isInstrumental() || found.hasWordTiming()) {
             return;
         }
         wordTimes.submit(() -> {
@@ -427,13 +488,28 @@ public final class LyricsController {
         return Optional.of(lyrics);
     }
 
+    /** The word time services switched on, with the AMLL database among them unless it was switched off. */
     private Set<String> enabledSources() {
-        return new LinkedHashSet<>(config.wordSources);
+        Set<String> enabled = new LinkedHashSet<>(config.wordSources);
+        if (config.extraSource("amll")) {
+            enabled.add("amll");
+        }
+        return enabled;
     }
 
     /** After word time services were switched on or off: found songs are looked up again, from the saved copies. */
     public void refreshWordTimes() {
         cache.values().removeIf(entry -> entry.state() == LookupState.FOUND);
+        trackKey = null;
+    }
+
+    /**
+     * After extra sources were switched on or off: found songs are looked up again from the saved copies, and songs
+     * without lyrics are asked again, so a source switched on is asked at once.
+     */
+    public void refreshSources() {
+        cache.values().removeIf(entry -> entry.state() == LookupState.FOUND
+                || entry.lyrics().isEmpty() && entry.state() != LookupState.SEARCHING);
         trackKey = null;
     }
 
@@ -618,7 +694,13 @@ public final class LyricsController {
                     .map(from -> Lang.f(" (wortgenau, %s)", " (word by word, %s)", from))
                     .orElse(Lang.of(" (wortgenau)", " (word by word)"));
         } else if (entry != null && entry.lyrics().map(Lyrics::isEstimated).orElse(false)) {
-            state += Lang.of(" (ohne Zeiten, ungefähr)", " (without times, estimated)");
+            state += entry.lyrics().flatMap(found -> StandInFinder.sourceOf(found.lrc()))
+                    .map(from -> Lang.f(" (ohne Zeiten, ungefähr, Text von %s)", " (without times, estimated, text from %s)",
+                            WordSourceInfo.shortLabel(from)))
+                    .orElse(Lang.of(" (ohne Zeiten, ungefähr)", " (without times, estimated)"));
+        } else if (entry != null && entry.lyrics().flatMap(found -> StandInFinder.sourceOf(found.lrc())).isPresent()) {
+            state += Lang.f(" (Zeilen von %s)", " (lines from %s)", WordSourceInfo.shortLabel(
+                    entry.lyrics().flatMap(found -> StandInFinder.sourceOf(found.lrc())).get()));
         }
         Hoergenau listener = hoergenau;
         return Lang.f("%s – %s [%s] %s, Position %d s, Lyrics: %s, Offset %+d ms%s%s",

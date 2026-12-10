@@ -1,6 +1,6 @@
 package de.henner.lyricsinthesky;
 
-/** What the player is told about each word time service: its name and, honestly, what it gets. */
+/** What the player is told about each word time service and each extra source: its name and, honestly, what it gets. */
 public final class WordSourceInfo {
     private WordSourceInfo() {}
 
@@ -12,7 +12,20 @@ public final class WordSourceInfo {
             case "kugou" -> "Kugou";
             case "synclrc" -> "SyncLRC";
             case "betterlyrics" -> "Better Lyrics";
+            case "amll" -> "AMLL TTML DB";
+            case "qqmusic" -> "QQ Music";
+            case "neteaselines" -> "NetEase (Zeilen)";
+            case "lyricsovh" -> "lyrics.ovh";
             default -> name;
+        };
+    }
+
+    /** The source's name as the status names it, without notes such as "(Zeilen)". */
+    public static String shortLabel(String name) {
+        return switch (name) {
+            case "neteaselines" -> "NetEase";
+            case "amll" -> "AMLL";
+            default -> label(name);
         };
     }
 
@@ -30,6 +43,14 @@ public final class WordSourceInfo {
                     + "Ohne Konto. Bekommt Künstler, Titel, Album und Länge.";
             case "betterlyrics" -> "Better Lyrics (Server der gleichnamigen Erweiterung) hat Wortzeiten meist von Apple Music, "
                     + "ohne Schlüssel nur für Songs, die es schon gespeichert hat. Bekommt Titel, Künstler, Album, Länge.";
+            case "amll" -> "Offene Sammlung wortgenauer Songtexte auf GitHub (AMLL TTML DB), vor allem chinesische und "
+                    + "japanische Songs. Das Verzeichnis lädt die Mod einmal am Tag und sucht darin auf deinem PC.";
+            case "qqmusic" -> "QQ Music (China) springt mit Zeilen ein, wenn sonst niemand den Song mit Zeiten hat. "
+                    + "Inoffiziell, ohne Konto. Bekommt Künstler und Titel.";
+            case "neteaselines" -> "NetEase Cloud Music springt mit Zeilen ein, wenn sonst niemand den Song mit Zeiten hat. "
+                    + "Inoffiziell, ohne Konto. Bekommt Künstler und Titel.";
+            case "lyricsovh" -> "lyrics.ovh hat den Text ohne Zeiten; er wird über den Song verteilt (≈), wenn niemand "
+                    + "Zeiten hat. Freie API, ohne Konto. Bekommt Künstler und Titel.";
             default -> "";
         };
     }

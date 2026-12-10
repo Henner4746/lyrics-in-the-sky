@@ -15,13 +15,17 @@ import de.henner.lyricsinthesky.hoergenau.Hoergenau;
 import de.henner.lyricsinthesky.hoergenau.SharedLearned;
 import de.henner.lyricsinthesky.lyrics.SongCatalog;
 import de.henner.lyricsinthesky.hoergenau.WhisperEngine;
+import de.henner.lyricsinthesky.lyrics.AmllClient;
 import de.henner.lyricsinthesky.lyrics.BetterLyricsClient;
 import de.henner.lyricsinthesky.lyrics.LrclibClient;
 import de.henner.lyricsinthesky.lyrics.LyricsCache;
 import de.henner.lyricsinthesky.lyrics.DeezerClient;
 import de.henner.lyricsinthesky.lyrics.KugouClient;
+import de.henner.lyricsinthesky.lyrics.LyricsOvhClient;
 import de.henner.lyricsinthesky.lyrics.LyricsPlusClient;
 import de.henner.lyricsinthesky.lyrics.NeteaseClient;
+import de.henner.lyricsinthesky.lyrics.QqMusicClient;
+import de.henner.lyricsinthesky.lyrics.StandInFinder;
 import de.henner.lyricsinthesky.lyrics.SyncLrcClient;
 import de.henner.lyricsinthesky.lyrics.WordTimeFinder;
 import de.henner.lyricsinthesky.nowplaying.NowPlayingSource;
@@ -106,11 +110,17 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         LyricsPlusClient lyricsPlus = new LyricsPlusClient(version);
         NeteaseClient netease = new NeteaseClient(version);
         // In the order measured best: Deezer fitted most songs, LyricsPlus (Apple, QQ) and NetEase add others, Kugou few;
-        // SyncLRC and Better Lyrics came last and only have songs someone asked for before.
+        // SyncLRC and Better Lyrics came last and only have songs someone asked for before. The AMLL database, on unless
+        // switched off, is weighed last: it has few western songs and must not change what the others decide.
         WordTimeFinder wordTimes = new WordTimeFinder(List.of(new DeezerClient(version), lyricsPlus, netease,
-                new KugouClient(version), new SyncLrcClient(version), new BetterLyricsClient(version)));
+                new KugouClient(version), new SyncLrcClient(version), new BetterLyricsClient(version),
+                new AmllClient(version)));
+        // Where nothing better has a song: lines from QQ Music, then NetEase; the bare text from lyrics.ovh comes last.
+        StandInFinder standInLines = new StandInFinder(List.of(new QqMusicClient(version), netease.lines()));
+        StandInFinder standInText = new StandInFinder(List.of(new LyricsOvhClient(version)));
         LyricsCache store = new LyricsCache(configDir.resolve(MOD_ID).resolve("lyrics"));
-        controller = new LyricsController(source, lrclib, wordTimes, lyricsPlus, store, config, timings, tracker);
+        controller = new LyricsController(source, lrclib, wordTimes, lyricsPlus, standInLines, standInText, store, config,
+                timings, tracker);
         // Off unless switched on; listens only on Windows and only to songs nobody has word times for.
         Hoergenau hoergenau = new Hoergenau(configDir.resolve(MOD_ID).resolve("hoergenau"), config, store,
                 new Hoergenau.Notifier() {
@@ -152,6 +162,7 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             GlyphWarmup.usualLetters(controller.config().font);
             noteLrclib(client);
+            noteExtraSources(client);
             noteTiming(client);
             noteLearned(client);
         });
@@ -302,6 +313,25 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                 .append(button("[Ausschalten]", "/skylyrics lrclib off", ChatFormatting.GRAY));
         client.gui.hud.getChat().addClientSystemMessage(message);
         config.lrclibNoticeShown = true;
+        config.save();
+    }
+
+    /**
+     * First world join with the extra sources on (also after an update that brought them): say once which they are and
+     * what they get, and offer to switch them off.
+     */
+    private static void noteExtraSources(Minecraft client) {
+        if (config.extraSourcesNoticeShown || !config.extraSources() || !Boolean.TRUE.equals(config.lrclibAllowed)
+                || SelfTest.isEnabled()) {
+            return;
+        }
+        MutableComponent message = prefix()
+                .append(Lang.t("Wo lrclib.net nichts hat, springen weitere Quellen ein: Zeilen von QQ Music und NetEase, "
+                        + "der Text von lyrics.ovh. Sie bekommen Künstler und Titel. Wortzeiten kommen zusätzlich aus der "
+                        + "offenen AMLL-Sammlung auf GitHub, deren Verzeichnis die Mod einmal am Tag lädt.") + " ")
+                .append(button("[Ausschalten]", "/skylyrics extras off", ChatFormatting.GRAY));
+        client.gui.hud.getChat().addClientSystemMessage(message);
+        config.extraSourcesNoticeShown = true;
         config.save();
     }
 
@@ -536,6 +566,10 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                         c.setWordTimes(value);
                         controller.refreshWordTimes();
                     }, "Grauzone (alle inoffiziellen Dienste)"))
+                    .then(toggle("extras", (c, value) -> {
+                        c.setExtraSources(value);
+                        controller.refreshSources();
+                    }, "Weitere Quellen (AMLL, QQ Music, NetEase-Zeilen, lyrics.ovh)"))
                     .then(toggle("hoergenau", (c, value) -> setHoergenau(c, value),
                             "Hörgenau (Mithören für Songs ohne Wortzeiten, Windows und Linux)"))
                     .then(toggle("sharelearned", (c, value) -> c.shareLearned = value,
@@ -549,7 +583,7 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         });
     }
 
-    /** {@code source <name> <on|off>}: one word time service at a time. */
+    /** {@code source <name> <on|off>}: one word time service or extra source at a time. */
     private static LiteralArgumentBuilder<FabricClientCommandSource> sources() {
         LiteralArgumentBuilder<FabricClientCommandSource> node = ClientCommands.literal("source");
         for (String name : SkyLyricsConfig.WORD_SOURCES) {
@@ -557,6 +591,12 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                 c.setWordSource(name, value);
                 controller.refreshWordTimes();
             }, "Wortzeiten von " + WordSourceInfo.label(name)));
+        }
+        for (String name : SkyLyricsConfig.EXTRA_SOURCES) {
+            node.then(toggle(name, (c, value) -> {
+                c.setExtraSource(name, value);
+                controller.refreshSources();
+            }, "Weitere Quelle " + WordSourceInfo.label(name)));
         }
         return node;
     }

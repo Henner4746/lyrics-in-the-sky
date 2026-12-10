@@ -410,6 +410,21 @@ public final class GlassMenuScreen extends Screen {
                     c.lrclibAllowed = on;
                     controller.retryLookups();
                 }));
+        list.add(new Section("Weitere Quellen"));
+        list.add(new Toggle("Weitere Quellen", "Springen ein, wo lrclib.net nichts hat", SkyLyricsConfig::extraSources,
+                (c, on) -> {
+                    c.setExtraSources(on);
+                    controller.refreshSources();
+                }));
+        for (String name : SkyLyricsConfig.EXTRA_SOURCES) {
+            Toggle toggle = new Toggle(WordSourceInfo.label(name), WordSourceInfo.hint(name), c -> c.extraSource(name),
+                    (c, on) -> {
+                        c.setExtraSource(name, on);
+                        controller.refreshSources();
+                    });
+            toggle.indent = true;
+            list.add(toggle);
+        }
         list.add(new Section("Wortzeiten (Grauzone)"));
         list.add(new Toggle("Wortgenau", "Alle Dienste unten an oder aus", SkyLyricsConfig::wordTimes, (c, on) -> {
             c.setWordTimes(on);
