@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 – 2026-12-10
+
+More songs get lyrics with times: new sources step in where LRCLIB has nothing better.
 
 - **More sources where LRCLIB falls short** (on, each can be switched off on the page *Quellen*, with
   `/skylyrics extras off` or `/skylyrics source <name> off`; a note in chat the first time):
