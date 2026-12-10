@@ -26,6 +26,7 @@ import de.henner.lyricsinthesky.lyrics.LyricsOvhClient;
 import de.henner.lyricsinthesky.lyrics.LyricsPlusClient;
 import de.henner.lyricsinthesky.lyrics.MyMemoryClient;
 import de.henner.lyricsinthesky.lyrics.NeteaseClient;
+import de.henner.lyricsinthesky.lyrics.Phonetics;
 import de.henner.lyricsinthesky.lyrics.PreloadIndex;
 import de.henner.lyricsinthesky.lyrics.QqMusicClient;
 import de.henner.lyricsinthesky.lyrics.StandInFinder;
@@ -193,6 +194,8 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
         translations = new Translations(configDir.resolve(MOD_ID).resolve("translations"), new MyMemoryClient(version),
                 () -> config.translate, () -> Lang.english() ? "en" : "de");
         SubLines.translateWith(translations);
+        // How Chinese, Japanese and Korean lines are read, in Latin letters; worked out on this PC.
+        SubLines.readWith(new Phonetics(() -> config.phonetic));
         // "Playlist vorladen": the lyrics of a whole playlist fetched ahead of time, for playing without internet.
         PreloadIndex preloads = new PreloadIndex(configDir.resolve(MOD_ID).resolve("preloaded.json"));
         controller.rememberPreloadsIn(preloads);
@@ -539,7 +542,7 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                             + "lrclib <on|off>, wortgenau <on|off>, source <deezer|lyricsplus|netease|kugou> <on|off>, "
                             + "spotify <connect|disconnect>, language <auto|de|en>, sky <name|off>, "
                             + Lang.of("vorladen <Spotify-Link|stop>", "preload <Spotify link|stop>")
-                            + Lang.of(", uebersetzen <on|off>", ", translate <on|off>")))
+                            + Lang.of(", uebersetzen <on|off>, lautschrift <on|off>", ", translate <on|off>, phonetic <on|off>")))
                     .then(ClientCommands.literal("status").executes(context ->
                             reply(context, controller.status() + " | " + spotify.statusText() + (config.translate
                                     ? " | " + Lang.of("Übersetzung: ", "Translation: ") + translationStatus() : ""))))
@@ -652,6 +655,8 @@ public final class LyricsInTheSkyClient implements ClientModInitializer {
                         controller.refreshWordTimes();
                     }, "Wortzeiten von LyricsPlus"))
                     .then(sources())
+                    .then(toggle("phonetic", (c, value) -> c.phonetic = value, "Lautschrift (Pinyin, Romaji, Koreanisch)"))
+                    .then(toggle("lautschrift", (c, value) -> c.phonetic = value, "Lautschrift (Pinyin, Romaji, Koreanisch)"))
                     .then(toggle("translate", LyricsInTheSkyClient::setTranslate, "Übersetzung unter der Zeile"))
                     .then(toggle("uebersetzen", LyricsInTheSkyClient::setTranslate, "Übersetzung unter der Zeile"))
                     .then(preload("vorladen"))

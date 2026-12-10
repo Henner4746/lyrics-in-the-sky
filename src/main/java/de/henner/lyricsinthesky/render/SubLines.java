@@ -3,19 +3,20 @@ package de.henner.lyricsinthesky.render;
 import de.henner.lyricsinthesky.SkyLyricsConfig;
 import de.henner.lyricsinthesky.lyrics.Explicit;
 import de.henner.lyricsinthesky.lyrics.Lyrics;
+import de.henner.lyricsinthesky.lyrics.Phonetics;
 import de.henner.lyricsinthesky.lyrics.Translations;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * The smaller, fainter lines under a lyric line, the same in every display: background vocals sung over the line, and
- * its translation when the player switched that on. Every look asks here and draws them its own way, below the line it
- * belongs to; lyrics without any show nothing more.
+ * The smaller, fainter lines under a lyric line, the same in every display: background vocals sung over the line, how
+ * a line in Chinese, Japanese or Korean is read in Latin letters, and its translation when the player switched that on.
+ * Every look asks here and draws them its own way, below the line it belongs to; lyrics without any show nothing more.
  */
 public final class SubLines {
     /** What a line under a lyric line is. */
-    enum Kind { BACKGROUND, TRANSLATION }
+    enum Kind { BACKGROUND, PHONETIC, TRANSLATION }
 
     /**
      * One line under a lyric line.
@@ -48,14 +49,21 @@ public final class SubLines {
     /** Background vocals: smaller and fainter than the line they are sung over. */
     static final float BACKGROUND_SCALE = 0.7f;
     static final float BACKGROUND_ALPHA = 0.55f;
-    /** A translation: small and quiet, to read at a glance without taking over. */
+    /** A reading or a translation: small and quiet, to read at a glance without taking over. */
     static final float SCALE = 0.62f;
     static final float ALPHA = 0.7f;
 
     /** Translations of songs, when the player switched them on; {@code null} until the mod is set up. */
     private static volatile Translations translations;
+    /** How lines in foreign scripts are read; {@code null} until the mod is set up. */
+    private static volatile Phonetics phonetics;
 
     private SubLines() {}
+
+    /** Where the readings of foreign scripts come from; set once when the mod starts. */
+    public static void readWith(Phonetics source) {
+        phonetics = source;
+    }
 
     /** Where the translations come from; set once when the mod starts. */
     public static void translateWith(Translations source) {
@@ -67,10 +75,17 @@ public final class SubLines {
         if (lyrics == null || index < 0 || index >= lyrics.lines().size()) {
             return List.of();
         }
-        List<Sub> subs = new ArrayList<>(2);
+        List<Sub> subs = new ArrayList<>(3);
         Lyrics.Line sungOver = lyrics.background(index);
         if (sungOver != null && !sungOver.text().isBlank()) {
             subs.add(new Sub(Kind.BACKGROUND, sungOver.text(), sungOver.wordStartsMs()));
+        }
+        Phonetics readings = phonetics;
+        if (config.phonetic && readings != null) {
+            String reading = readings.lineFor(lyrics, index);
+            if (reading != null && !reading.isBlank()) {
+                subs.add(new Sub(Kind.PHONETIC, shown(reading, config), null));
+            }
         }
         Translations source = translations;
         if (config.translate && source != null) {
@@ -89,15 +104,15 @@ public final class SubLines {
     }
 
     /**
-     * Changes whenever what shows under the lines of these lyrics changes (a translation arrived, it was switched on or
-     * off), so the looks that lay out a whole song at once do it anew.
+     * Changes whenever what shows under the lines of these lyrics changes (a translation or reading arrived, one was
+     * switched on or off), so the looks that lay out a whole song at once do it anew.
      */
     static int version(Lyrics lyrics, SkyLyricsConfig config) {
         Translations source = translations;
-        if (!config.translate || source == null || lyrics == null) {
-            return config.translate ? -1 : -2;
-        }
-        return source.version(lyrics);
+        Phonetics readings = phonetics;
+        int translated = config.translate && source != null && lyrics != null ? source.version(lyrics) : -1;
+        int read = config.phonetic && readings != null && lyrics != null ? readings.version(lyrics) : -1;
+        return 31 * (31 * translated + read) + (config.translate ? 1 : 0) * 2 + (config.phonetic ? 1 : 0);
     }
 
     /** The colors of the singer of line {@code index}; the palette itself for lyrics without singers. */

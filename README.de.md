@@ -76,6 +76,9 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
   tun das), bekommt jede Stimme eine eigene Farbe, aus deiner Palette gemacht, indem sie um den Farbkreis gedreht wird;
   gemeinsam gesungene Zeilen behalten deine Farben. Hintergrundgesang über einer Zeile steht kleiner und blasser darunter,
   Wort für Wort. Das gilt in jeder Anzeige; Songtexte ohne Sänger sehen aus wie bisher.
+- **Lautschrift** (an, abschaltbar): Zeilen auf Chinesisch bekommen ihr Pinyin mit Tönen darunter, japanische Kana ihr
+  Romaji und Koreanisch die Revidierte Romanisierung, auf deinem PC errechnet
+  ([mehr](#lautschrift-für-fremde-schriften)).
 - **Übersetzung unter der Zeile** (aus, bis du sie einschaltest): Songs in einer anderen Sprache bekommen eine kleine
   zweite Zeile in der Sprache der Mod, deutsche Songs auf Englisch und die anderen auf Deutsch
   ([mehr](#übersetzung-unter-der-zeile)).
@@ -280,6 +283,7 @@ einspringen, werden nacheinander gefragt, nie gleichzeitig.
 | `/skylyrics share <on\|off>` | Timing-Korrekturen anonym teilen |
 | `/skylyrics sharelearned <on\|off>` | teilen, was Hörgenau gelernt hat |
 | `/skylyrics spotify <connect\|disconnect>` | optionales Spotify-Konto verbinden oder trennen |
+| `/skylyrics lautschrift <on\|off>` | die Lautschrift unter chinesischen, japanischen und koreanischen Zeilen (auch `phonetic`; standardmäßig an) |
 | `/skylyrics uebersetzen <on\|off>` | eine Übersetzung unter jeder Zeile, in die Sprache der Mod (auch `translate`; standardmäßig aus) |
 | `/skylyrics vorladen <Spotify-Link>` · `vorladen stop` | die Songtexte einer Spotify-Playlist, eines Albums oder Songs vorab holen, für unterwegs ohne Internet; `stop` bricht ab, `vorladen` allein sagt, wie weit es ist (auch `preload`) |
 
@@ -382,6 +386,20 @@ nicht verlangt, nicht lesen: stell die Playlist kurz auf öffentlich.
 lässt das Album weg), dein Musikprogramm nennt vielleicht weniger Künstler oder ein anderes Album. Deshalb merkt sich
 die Mod jeden vorgeladenen Song auch nach Titel, erstem Künstler und Länge (`config/lyricsinthesky/preloaded.json`)
 und findet seine Songtexte so oder so.
+
+## Lautschrift für fremde Schriften
+
+*Von Anfang an an; abschalten auf der Seite* Anzeige *(Abschnitt* Unter der Zeile*) oder mit
+`/skylyrics lautschrift off`.* Eine Zeile auf Chinesisch, Japanisch oder Koreanisch bekommt eine kleine zweite Zeile in
+lateinischen Buchstaben: **Pinyin** mit Tonzeichen für Chinesisch („wǒ ài nǐ“), **Romaji** für japanische Kana
+(„arigatou“) und die **Revidierte Romanisierung** für Koreanisch („saranghaeyo“). Zeilen in anderen Schriften bekommen
+nichts. Alles wird auf deinem PC errechnet, nichts wird verschickt: Koreanisch setzt die Mod selbst aus seinen
+Buchstaben zusammen (drei kleine Tabellen), Chinesisch und japanische Kana nutzen die Umschriftregeln von ICU, das
+Minecraft ohnehin mitbringt, die Mod bringt also kein eigenes Wörterbuch mit.
+
+Japanische **Kanji** bleiben, wie sie sind: Jedes hat mehrere Lesungen, die nur ein großes Wörterbuch auseinanderhalten
+kann, und das würde die Mod um viele Megabyte größer machen. Eine japanische Zeile bekommt deshalb nur Romaji, wenn sie
+größtenteils aus Kana besteht; die Kanji darin bleiben stehen, durch Leerzeichen abgesetzt.
 
 ## Übersetzung unter der Zeile
 

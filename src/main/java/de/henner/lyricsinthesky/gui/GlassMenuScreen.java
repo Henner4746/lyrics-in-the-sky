@@ -238,6 +238,8 @@ public final class GlassMenuScreen extends Screen {
                 new Toggle("Songtitel", "Titel und Künstler, wenn ein Song beginnt", c -> c.showTitleCard,
                         (c, on) -> c.showTitleCard = on),
                 new Section("Unter der Zeile"),
+                new Toggle("Lautschrift", "Chinesisch, Japanisch, Koreanisch in lateinischen Buchstaben",
+                        c -> c.phonetic, (c, on) -> c.phonetic = on),
                 new Toggle("Übersetzung", "Aus, bis du sie einschaltest: schickt Zeilen an MyMemory", c -> c.translate,
                         LyricsInTheSkyClient::setTranslate),
                 new Info("Übersetzt", LyricsInTheSkyClient::translationStatus).when(c -> c.translate),

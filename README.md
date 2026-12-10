@@ -75,6 +75,9 @@ or on the screen in eleven looks.
   Lyrics do), each singer gets a color of their own, made from your palette by turning it round the color wheel; lines
   sung together keep your colors. Background vocals sung over a line show under it, smaller and fainter, word by word.
   This works in every display; lyrics without singers look as before.
+- **Phonetic line** (on, switchable): lines in Chinese get their Pinyin with tones under them, Japanese kana their
+  Romaji and Korean its Revised Romanization, worked out on your PC
+  ([details](#phonetic-line-for-foreign-scripts)).
 - **Translation under the line** (off until you switch it on): songs in another language get a small second line in
   the mod's language, German songs in English and the others in German
   ([details](#translation-under-the-line)).
@@ -277,6 +280,7 @@ after the other, never at once.
 | `/skylyrics share <on\|off>` | Share timing corrections anonymously |
 | `/skylyrics sharelearned <on\|off>` | Share what Hörgenau learned |
 | `/skylyrics spotify <connect\|disconnect>` | Connect or disconnect the optional Spotify account |
+| `/skylyrics phonetic <on\|off>` | The phonetic line under Chinese, Japanese and Korean lines (also `lautschrift`; on by default) |
 | `/skylyrics translate <on\|off>` | A translation under each line, into the mod's language (also `uebersetzen`; off by default) |
 | `/skylyrics preload <Spotify link>` · `preload stop` | Fetch the lyrics of a Spotify playlist, album or song ahead of time, for playing without internet; `stop` stops, `preload` alone tells how far it is (also `vorladen`) |
 
@@ -372,6 +376,19 @@ playlist public for a moment, or preload its songs from your own copy.
 **Names:** a playlist names its songs as Spotify does ("A, B" for two artists, the album – the embed page leaves the
 album out), while your music app may name fewer artists or another album. So the mod also notes each preloaded song by
 title, first artist and length (`config/lyricsinthesky/preloaded.json`) and finds its lyrics either way.
+
+## Phonetic line for foreign scripts
+
+*On from the start; switch it off on the page* Anzeige *(section* Unter der Zeile*) or with `/skylyrics phonetic off`.*
+A line in Chinese, Japanese or Korean gets a small second line in Latin letters: **Pinyin** with tone marks for Chinese
+("wǒ ài nǐ"), **Romaji** for Japanese kana ("arigatou") and the **Revised Romanization** for Korean ("saranghaeyo").
+Lines in other scripts get nothing. Everything is worked out on your PC, nothing is sent anywhere: Korean is spelled out
+from its letters by the mod itself (three small tables), Chinese and Japanese kana use the transliteration rules of ICU,
+which Minecraft already ships, so the mod adds no dictionary of its own.
+
+Japanese **kanji** stay as they are: each has several readings that only a large word dictionary can tell apart, which
+would make the mod many megabytes bigger. A Japanese line therefore gets Romaji only when most of it is kana; the kanji
+in it stay, set apart by spaces.
 
 ## Translation under the line
 

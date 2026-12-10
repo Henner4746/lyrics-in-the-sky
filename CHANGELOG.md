@@ -22,6 +22,11 @@
   under their line, smaller and fainter and word by word, in the sky, around you, in all eleven screen looks and the
   gliding stack; in *Chat* each singer gets a side of their own. The bar takes the singer's color. Kept in the LRC on
   disk as lines older versions skip.
+- **Phonetic line** (on, switchable on page *Anzeige* or with `/skylyrics lautschrift off`, also `phonetic`): lines in
+  Chinese get Pinyin with tone marks, Japanese kana Romaji and Korean the Revised Romanization, shown under the line in
+  every display and worked out on the PC. Korean comes from the mod's own tables, Chinese and kana from the ICU rules
+  Minecraft ships (no dictionary added to the mod). Japanese kanji stay as they are; a Japanese line gets Romaji only
+  when most of it is kana.
 - **Translation under the line** (off until switched on: page *Anzeige*, `/skylyrics uebersetzen on`, also
   `translate`): songs in another language get a small second line in the mod's language (German songs in English,
   English and other songs in German), in every display. The language of a song is told on the PC; translations come
