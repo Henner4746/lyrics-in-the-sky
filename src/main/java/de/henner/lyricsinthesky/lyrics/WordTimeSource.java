@@ -17,6 +17,15 @@ public interface WordTimeSource {
     Optional<TimedWords> find(NowPlaying track) throws IOException, InterruptedException;
 
     /**
+     * Until when (epoch milliseconds) the service is left alone because it answers but holds its word times back from
+     * everyone asking the way the mod does, such as Deezer keeping lyrics for subscribers; 0 while it is asked as
+     * usual. Meanwhile it has "nothing" for every song, which is no failure, and the status says so.
+     */
+    default long refusingUntilMs() {
+        return 0;
+    }
+
+    /**
      * The service has no answer for this song right now but may have one later, e.g. it has not timed it yet. Unlike a
      * failure the service is not rested, and unlike "nothing" it is not kept as "no word times" for two weeks.
      */

@@ -1,0 +1,1 @@
+{"errors":[{"message":"Given jwt token is not valid","type":"JwtTokenInvalidError","path":["track"],"extensions":{"type":"JwtTokenInvalidError"}}],"data":{"track":null},"extensions":{"queryCost":7}}

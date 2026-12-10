@@ -708,7 +708,23 @@ public final class LyricsController {
                 shown(now.artist()), shown(now.title()), now.app(), now.playing() ? Lang.of("spielt", "playing")
                         : Lang.of("pausiert", "paused"),
                 now.estimatePositionMs(System.currentTimeMillis()) / 1000, state, config.offsetMs, songTimingText(),
-                listener != null && config.hoergenau ? ", " + listener.statusText() : "");
+                listener != null && config.hoergenau ? ", " + listener.statusText() : "") + refusingText();
+    }
+
+    /**
+     * ", Deezer: Songtexte nur mit Abo, nächster Versuch in 23 h" for each word time service switched on that is left
+     * alone because it holds its word times back from everyone; nothing otherwise.
+     */
+    private String refusingText() {
+        long nowMs = System.currentTimeMillis();
+        StringBuilder text = new StringBuilder();
+        wordTimeFinder.refusing(enabledSources()).forEach((name, untilMs) -> {
+            long minutes = Math.max(1, (untilMs - nowMs + 59_999) / 60_000);
+            String wait = minutes >= 120 ? minutes / 60 + " h" : minutes + " min";
+            text.append(", ").append(Lang.f("%s: %s, nächster Versuch in %s", "%s: %s, next try in %s", name,
+                    WordSourceInfo.refusal(WordTimeFinder.key(name)), wait));
+        });
+        return text.toString();
     }
 
     /** ", dieser Song +300 ms (eigenes)" and the like, or nothing when the song has no correction. */

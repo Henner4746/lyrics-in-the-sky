@@ -1,6 +1,7 @@
 package de.henner.lyricsinthesky.lyrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -141,10 +142,83 @@ class WordSourcesTest {
 
     @Test
     void aRefusedDeezerSessionIsAnErrorButAnUnknownSongIsNot() throws Exception {
-        DeezerClient.checkErrors("{\"errors\":[{\"type\":\"TrackNotFoundError\"}],\"data\":{\"track\":null}}");
-        DeezerClient.checkErrors("{\"data\":{\"track\":{\"lyrics\":null}}}");
-        assertThrows(java.io.IOException.class, () -> DeezerClient.checkErrors(
-                "{\"errors\":[{\"type\":\"JwtTokenInvalidError\"}],\"data\":{\"track\":null}}"));
+        // Answers as Deezer gave them on 2026-12-10.
+        assertEquals(DeezerClient.Offer.UNKNOWN, DeezerClient.offerOf(deezer("track-not-found.json")));
+        assertEquals(DeezerClient.Offer.UNKNOWN, DeezerClient.offerOf(deezer("no-lyrics.json")));
+        assertThrows(java.io.IOException.class, () -> DeezerClient.offerOf(deezer("jwt-invalid.json")));
+        // A song with lyrics, only not word by word, as Deezer answered before it kept lyrics for subscribers.
+        assertEquals(DeezerClient.Offer.ALLOWED, DeezerClient.offerOf(
+                "{\"data\":{\"track\":{\"lyrics\":{\"synchronizedWordByWordLines\":null}}}}"));
+    }
+
+    @Test
+    void lyricsDeezerHoldsBackFromTheOfferAreNothingForTheSongNotAFailure() throws Exception {
+        // Since late 2026 the answer to an anonymous session for every song, from every country tried.
+        String body = deezer("not-in-offer.json");
+        assertEquals(DeezerClient.Offer.REFUSED, DeezerClient.offerOf(body));
+        assertTrue(DeezerClient.parse(body).isEmpty());
+        // Held back next to an error of another kind is still that error.
+        assertThrows(java.io.IOException.class, () -> DeezerClient.offerOf(
+                "{\"errors\":[{\"type\":\"LyricsContentNotAvailableError\"},{\"type\":\"JwtTokenExpiredError\"}],"
+                        + "\"data\":{\"track\":null}}"));
+    }
+
+    @Test
+    void deezerRestsForADayAfterThreeSongsInARowWereHeldBack() {
+        DeezerClient.Refusals refusals = new DeezerClient.Refusals();
+        long now = 1_000_000;
+        assertFalse(refusals.refused(now));
+        assertFalse(refusals.refused(now + 1));
+        // Lyrics given for one song start the count anew: a few songs Deezer holds back are no rest.
+        refusals.allowed();
+        assertFalse(refusals.refused(now + 2));
+        assertFalse(refusals.refused(now + 3));
+        assertFalse(refusals.resting(now + 3));
+        assertEquals(0, refusals.restingUntilMs(now + 3));
+        assertTrue(refusals.refused(now + 4));
+        long until = now + 4 + DeezerClient.Refusals.REST_MS;
+        assertTrue(refusals.resting(now + 5));
+        assertEquals(until, refusals.restingUntilMs(now + 5));
+        assertFalse(refusals.resting(until));
+        // After the rest a single song held back is enough to rest again.
+        assertTrue(refusals.refused(until));
+        assertTrue(refusals.resting(until + 1));
+        refusals.allowed();
+        assertFalse(refusals.resting(until + 1));
+    }
+
+    @Test
+    void aServiceThatHoldsBackFromEveryoneIsNamedForTheStatusOnlyWhenSwitchedOn() {
+        WordTimeSource refusing = new WordTimeSource() {
+            @Override
+            public String name() {
+                return "Deezer";
+            }
+
+            @Override
+            public java.util.Optional<TimedWords> find(NowPlaying track) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public long refusingUntilMs() {
+                return 5_000;
+            }
+        };
+        WordTimeFinder finder = new WordTimeFinder(List.of(refusing, new DeezerClient("test")));
+        assertEquals(java.util.Map.of("Deezer", 5_000L), finder.refusing(java.util.Set.of("deezer", "netease")));
+        assertTrue(finder.refusing(java.util.Set.of("netease")).isEmpty());
+        // A client that was never held back is asked as usual.
+        assertEquals(0, new DeezerClient("test").refusingUntilMs());
+    }
+
+    private static String deezer(String name) throws java.io.IOException {
+        try (java.io.InputStream in = WordSourcesTest.class.getResourceAsStream("/deezer/" + name)) {
+            if (in == null) {
+                throw new java.io.IOException("no fixture " + name);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     @Test

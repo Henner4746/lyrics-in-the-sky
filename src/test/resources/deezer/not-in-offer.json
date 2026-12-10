@@ -1,0 +1,1 @@
+{"errors":[{"message":"Lyrics content is not available with your offer","type":"LyricsContentNotAvailableError","path":["track","lyrics","synchronizedWordByWordLines"],"extensions":{"type":"LyricsContentNotAvailableError"}}],"data":{"track":{"lyrics":{"synchronizedWordByWordLines":null}}},"extensions":{"queryCost":7}}

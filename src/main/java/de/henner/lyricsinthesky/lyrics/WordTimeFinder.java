@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -83,6 +84,21 @@ public final class WordTimeFinder {
 
     public List<WordTimeSource> sources() {
         return sources;
+    }
+
+    /**
+     * The services in {@code enabled} that are left alone for now because they hold their word times back from
+     * everyone ({@link WordTimeSource#refusingUntilMs()}), by name, with the time they are asked again.
+     */
+    public Map<String, Long> refusing(Set<String> enabled) {
+        Map<String, Long> refusing = new LinkedHashMap<>();
+        for (WordTimeSource source : sources) {
+            long until = source.refusingUntilMs();
+            if (until > 0 && enabled.contains(key(source.name()))) {
+                refusing.put(source.name(), until);
+            }
+        }
+        return refusing;
     }
 
     /**

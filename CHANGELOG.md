@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Deezer now keeps its lyrics for subscribers.** Since late 2026 it answers every song asked without an account with
+  "Lyrics content is not available with your offer" (tried from Germany and the US). The mod took that for a failure,
+  rested Deezer five minutes and asked again on the next song, and never kept "nothing found" for songs no other
+  service had. Now such an answer counts as nothing for that song; after three songs in a row Deezer is not asked
+  again until a day has passed or the game starts anew, and `/skylyrics status` says so ("Deezer: lyrics only with a
+  subscription, next try in 23 h"). Word times already taken from Deezer stay; the other services work as before.
+
 ## 1.4.0 – 2026-12-10
 
 More songs get lyrics with times: new sources step in where LRCLIB has nothing better.

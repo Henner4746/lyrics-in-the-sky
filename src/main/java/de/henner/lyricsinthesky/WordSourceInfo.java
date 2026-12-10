@@ -29,10 +29,19 @@ public final class WordSourceInfo {
         };
     }
 
+    /** Why a service is left alone for now, for the status (see {@code WordTimeSource.refusingUntilMs}). */
+    public static String refusal(String name) {
+        return switch (name) {
+            case "deezer" -> Lang.of("Songtexte nur mit Abo", "lyrics only with a subscription");
+            default -> Lang.of("gibt derzeit nichts heraus", "gives nothing out for now");
+        };
+    }
+
     public static String hint(String name) {
         return switch (name) {
-            case "deezer" -> "Deezer hat zu vielen Songs Wortzeiten (von Musixmatch, wie Spotify) und passte in Tests am "
-                    + "häufigsten. Inoffiziell über den Web-Player mit anonymer Sitzung, ohne Konto. Bekommt Künstler und Titel.";
+            case "deezer" -> "Derzeit gibt Deezer Songtexte nur mit Abo heraus, ohne Konto also keine; die Mod fragt "
+                    + "dann nur noch selten. Sonst Wortzeiten zu vielen Songs (von Musixmatch, wie Spotify), inoffiziell "
+                    + "über den Web-Player mit anonymer Sitzung. Bekommt Künstler und Titel.";
             case "lyricsplus" -> "LyricsPlus, der Server der Erweiterung YouLy+, liest Wortzeiten von Apple Music und "
                     + "QQ Music. Inoffiziell. Bekommt Titel, Künstler, Album und Länge.";
             case "netease" -> "NetEase Cloud Music (China) hat Wortzeiten auch zu vielen westlichen Songs. Inoffiziell, "
