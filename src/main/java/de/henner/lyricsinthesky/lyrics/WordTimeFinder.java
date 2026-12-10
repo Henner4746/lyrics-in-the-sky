@@ -136,8 +136,8 @@ public final class WordTimeFinder {
                 // Named after the service asked, which is what the player switches; LyricsPlus adds where it read them.
                 String label = words.get().source().equals(source.name()) ? source.name()
                         : source.name() + " (" + words.get().source() + ")";
-                found.add(new TimedWords(label, words.get().withoutTitleLine(track.title()).lines(),
-                        words.get().otherCut()));
+                TimedWords timed = words.get().withoutTitleLine(track.title());
+                found.add(new TimedWords(label, timed.lines(), timed.otherCut(), timed.voices()));
                 Optional<Taken> taken = decide(base, found);
                 if (taken.isPresent() && !taken.get().provisional()) {
                     return new Outcome(taken, true);
@@ -183,8 +183,8 @@ public final class WordTimeFinder {
     }
 
     private static Taken taken(TimedWords words, long shift, String how) {
-        return new Taken(Lyrics.parseLrc(WordTimeTransfer.lrc(words.lines(), shift, mark(words.source()))),
-                words.source(), how);
+        return new Taken(Lyrics.parseLrc(WordTimeTransfer.lrc(words.lines(), shift, mark(words.source()))
+                + words.voices().shifted(shift).lrc()), words.source(), how);
     }
 
     /** Whether most words of {@code a} sit at the very same millisecond in {@code b}: one service's data, twice. */

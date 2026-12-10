@@ -16,6 +16,12 @@
 - **Without a connection** a song now also shows the lines of an extra source or a text without times found before
   (LRCLIB's text is kept on disk for that), not only LRCLIB's lines and word times.
 - The lyrics kept on disk have room for 4000 entries instead of 1000.
+- **Duets in color:** lyrics that name their singers (TTML `ttm:agent`, from the AMLL database or Better Lyrics) give
+  each singer a color of their own, made from the player's palette by turning it round the color wheel (pale palettes
+  take a tint); lines sung together and lyrics without singers keep the palette. **Background vocals** (`x-bg`) show
+  under their line, smaller and fainter and word by word, in the sky, around you, in all eleven screen looks and the
+  gliding stack; in *Chat* each singer gets a side of their own. The bar takes the singer's color. Kept in the LRC on
+  disk as lines older versions skip.
 
 ## 1.4.0 – 2026-12-10
 

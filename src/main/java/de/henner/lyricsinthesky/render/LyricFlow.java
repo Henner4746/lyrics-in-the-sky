@@ -1,6 +1,7 @@
 package de.henner.lyricsinthesky.render;
 
 import de.henner.lyricsinthesky.LyricsController;
+import de.henner.lyricsinthesky.SkyLyricsConfig;
 import de.henner.lyricsinthesky.lyrics.Lyrics;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,16 +58,28 @@ final class LyricFlow {
         /** Song position (wall clock for the title) at which the word lights up, and how long its letters take. */
         final long litMs;
         final long sweepMs;
+        /** How opaque compared with its line: 1, or less for a line under it ({@link SubLines}). */
+        final float alpha;
         float x;
         float y;
 
         Word(FormattedCharSequence text, float width, float scale, int row, long litMs, long sweepMs) {
+            this(text, width, scale, row, litMs, sweepMs, 1f);
+        }
+
+        Word(FormattedCharSequence text, float width, float scale, int row, long litMs, long sweepMs, float alpha) {
             this.text = text;
             this.width = width;
             this.scale = scale;
             this.row = row;
             this.litMs = litMs;
             this.sweepMs = sweepMs;
+            this.alpha = alpha;
+        }
+
+        /** Part of a line under the lyric line: it lights up without flashing in the accent. */
+        boolean sub() {
+            return alpha < 1f;
         }
     }
 
@@ -75,12 +88,15 @@ final class LyricFlow {
         final List<Word> words;
         final float width;
         final float height;
+        /** The colors of the line's singer in a duet, else the stack's. */
+        final Palette palette;
         /** Middle of the entry in stack coordinates. */
         float center;
 
-        Entry(FlowSchedule.Item item, List<Word> words, float lineHeight) {
+        Entry(FlowSchedule.Item item, List<Word> words, float lineHeight, Palette palette) {
             this.item = item;
             this.words = words;
+            this.palette = palette;
             float[] size = layout(words, lineHeight);
             this.width = size[0];
             this.height = size[1];
@@ -129,14 +145,14 @@ final class LyricFlow {
     }
 
     /** Takes this frame's song state; rebuilds the entries when lyrics arrive or the title card text changes. */
-    void update(LyricsController.Timeline timeline, String subtitle, Font font) {
+    void update(LyricsController.Timeline timeline, String subtitle, Font font, SkyLyricsConfig config) {
         if (leaveStartNanos >= 0) {
             return;
         }
         songPositionMs = timeline.positionMs();
         String title = timeline.title() + "\n" + subtitle;
         if (!built || timeline.lyrics() != builtFor || !title.equals(builtTitle)) {
-            build(timeline, subtitle, font);
+            build(timeline, subtitle, font, config);
         }
     }
 
@@ -167,19 +183,23 @@ final class LyricFlow {
         return (nowNanos - createdNanos) / 1_000_000L > holdMs;
     }
 
-    private void build(LyricsController.Timeline timeline, String subtitle, Font font) {
+    private void build(LyricsController.Timeline timeline, String subtitle, Font font, SkyLyricsConfig config) {
         built = true;
-        builtFor = timeline.lyrics();
+        Lyrics lyrics = timeline.lyrics();
+        builtFor = lyrics;
         builtTitle = timeline.title() + "\n" + subtitle;
         entries.clear();
-        for (FlowSchedule.Item item : FlowSchedule.build(timeline.lyrics(), timeline.durationMs(), withTitle)) {
+        for (FlowSchedule.Item item : FlowSchedule.build(lyrics, timeline.durationMs(), withTitle)) {
+            boolean line = item.kind() == FlowSchedule.Kind.LINE;
             List<Word> words = switch (item.kind()) {
                 case TITLE -> titleWords(timeline.title(), subtitle, font);
                 case DOTS -> dotWords(font);
-                case LINE -> lineWords(timeline.lyrics().lines().get(item.lineIndex()), item, font);
+                case LINE -> lineWords(lyrics.lines().get(item.lineIndex()), item, font,
+                        SubLines.under(lyrics, item.lineIndex(), config));
             };
             if (!words.isEmpty()) {
-                entries.add(new Entry(item, words, font.lineHeight));
+                entries.add(new Entry(item, words, font.lineHeight,
+                        line ? SubLines.voiced(palette, lyrics, item.lineIndex()) : palette));
             }
         }
         float y = 0f;
@@ -219,7 +239,7 @@ final class LyricFlow {
         return words;
     }
 
-    private List<Word> lineWords(Lyrics.Line line, FlowSchedule.Item item, Font font) {
+    private List<Word> lineWords(Lyrics.Line line, FlowSchedule.Item item, Font font, List<SubLines.Sub> subs) {
         String[] parts = line.words();
         long[] times = item.wordTimes();
         List<Word> words = new ArrayList<>(parts.length);
@@ -228,6 +248,24 @@ final class LyricFlow {
             words.add(word(parts[i], bold, font, 1f, lit, i < times.length ? FlowSchedule.sweepMs(times, i, item.endMs()) : 300));
         }
         wrap(words, false);
+        // The lines under it: smaller and fainter, each on rows of its own, words still lighting up as they are sung.
+        int row = words.isEmpty() ? 0 : words.get(words.size() - 1).row + 1;
+        for (SubLines.Sub sub : subs) {
+            float rowWidth = 0f;
+            String[] subWords = sub.words();
+            for (int i = 0; i < subWords.length; i++) {
+                Component component = Component.literal(subWords[i]).withStyle(regular);
+                float advance = font.width(component) * sub.scale() + WORD_GAP_PX * SkyLine.wordSpacing;
+                if (rowWidth > 0 && rowWidth + advance > maxRowPx) {
+                    row++;
+                    rowWidth = 0f;
+                }
+                rowWidth += advance;
+                words.add(new Word(component.getVisualOrderText(), font.width(component), sub.scale(), row,
+                        sub.timeOf(i, item.startMs()), 200, sub.alpha()));
+            }
+            row++;
+        }
         return words;
     }
 
@@ -264,7 +302,7 @@ final class LyricFlow {
             }
             rowWidth += advance;
             lastScale = word.scale;
-            words.set(i, new Word(word.text, word.width, word.scale, row, word.litMs, word.sweepMs));
+            words.set(i, new Word(word.text, word.width, word.scale, row, word.litMs, word.sweepMs, word.alpha));
         }
     }
 
@@ -408,15 +446,17 @@ final class LyricFlow {
                     float letterT = wordT - word.sweepMs * (gi / (float) Math.max(1, n));
                     lit = Easing.outCubic(letterT / LETTER_FADE_MS);
                 }
-                float alpha = lineAlpha * (UNSUNG_ALPHA + (1f - UNSUNG_ALPHA) * lit);
+                float alpha = lineAlpha * (UNSUNG_ALPHA + (1f - UNSUNG_ALPHA) * lit) * word.alpha;
                 if (alpha < 0.01f) {
                     continue;
                 }
-                // Freshly sung words flash in the accent color and settle back to the text color.
-                float flash = kind == FlowSchedule.Kind.TITLE ? 0.5f
+                // Freshly sung words flash in the accent color and settle back to the text color; the lines under a
+                // line only light up.
+                float flash = kind == FlowSchedule.Kind.TITLE ? 0.5f : word.sub() ? 0f
                         : lit * (1f - Easing.smoothstep(250f, 1800f, wordT)) * FLASH;
-                int color = ARGB.srgbLerp(flash, palette.text, palette.accent(along));
-                float bloom = kind == FlowSchedule.Kind.LINE && wordT >= 0f
+                Palette colors = entry.palette;
+                int color = ARGB.srgbLerp(flash, colors.text, colors.accent(along));
+                float bloom = kind == FlowSchedule.Kind.LINE && wordT >= 0f && !word.sub()
                         ? 1f + 0.9f * (1f - Easing.smoothstep(0f, 900f, wordT)) : 1f;
                 TextRenderable glyph = glyphs.get(gi);
                 Matrix4f pose = new Matrix4f(wordPose).translate(0f, (1f - lit) * LETTER_RISE_PX, 0f);

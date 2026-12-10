@@ -57,6 +57,63 @@ final class Palette {
         return new Palette(text, textBottom, accent, accent, nightGlow);
     }
 
+    /** How far round the color wheel the second, third and fourth singer of a duet are turned from the first. */
+    private static final float[] VOICE_TURNS = {0.42f, 0.2f, 0.66f};
+    /** Letters this pale (white, near white) take on some of their singer's accent, or every singer would be white. */
+    private static final float PALE = 0.18f;
+
+    /**
+     * The colors of one singer of a duet, made from this palette: the first singer (and lines sung together, 0) keeps it,
+     * every other one gets the same colors turned round the color wheel, so the lyrics stay in the player's look and
+     * each voice is told apart at a glance. Letters too pale to turn take a tint of their singer's accent.
+     */
+    Palette forVoice(int voice) {
+        if (voice <= 1) {
+            return this;
+        }
+        float turn = VOICE_TURNS[(voice - 2) % VOICE_TURNS.length];
+        int accentStartTurned = turned(accentStart, turn, 0.35f);
+        int accentEndTurned = turned(accentEnd, turn, 0.35f);
+        return new Palette(tinted(text, turn, accentStartTurned), tinted(textBottom, turn, accentEndTurned),
+                accentStartTurned, accentEndTurned, turned(nightGlow, turn, 0.35f));
+    }
+
+    /** {@code rgb} turned round the color wheel by {@code turn}, with at least {@code minSaturation} once turned. */
+    static int turned(int rgb, float turn, float minSaturation) {
+        float[] hsv = hsv(rgb);
+        float hue = (hsv[0] + turn) % 1f;
+        return Mth.hsvToRgb(hue, Math.max(hsv[1], minSaturation), hsv[2]) & 0xFFFFFF;
+    }
+
+    /** A letter color turned, or for a pale one, a light tint of its singer's {@code accent}. */
+    private static int tinted(int rgb, float turn, int accent) {
+        return hsv(rgb)[1] < PALE ? ARGB.srgbLerp(0.32f, rgb, accent) & 0xFFFFFF : turned(rgb, turn, 0f);
+    }
+
+    /** Hue, saturation and value of {@code rgb}, each 0 to 1. */
+    static float[] hsv(int rgb) {
+        float r = (rgb >> 16 & 0xFF) / 255f;
+        float g = (rgb >> 8 & 0xFF) / 255f;
+        float b = (rgb & 0xFF) / 255f;
+        float max = Math.max(r, Math.max(g, b));
+        float min = Math.min(r, Math.min(g, b));
+        float delta = max - min;
+        float hue;
+        if (delta == 0f) {
+            hue = 0f;
+        } else if (max == r) {
+            hue = ((g - b) / delta) / 6f;
+        } else if (max == g) {
+            hue = ((b - r) / delta + 2f) / 6f;
+        } else {
+            hue = ((r - g) / delta + 4f) / 6f;
+        }
+        if (hue < 0f) {
+            hue += 1f;
+        }
+        return new float[] {hue, max == 0f ? 0f : delta / max, max};
+    }
+
     /**
      * The palette the player chose: "standard" is rose in the sky and lavender around the player, "auto" a different
      * palette per song, "custom" the player's own colors, "rainbow" a new hue for each line.

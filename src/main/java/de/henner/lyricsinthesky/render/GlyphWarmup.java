@@ -55,6 +55,12 @@ public final class GlyphWarmup {
         warmedFor = lyrics;
         StringBuilder text = new StringBuilder();
         lyrics.lines().forEach(line -> text.append(line.text()));
+        for (int i = 0; i < lyrics.lines().size(); i++) {
+            Lyrics.Line sungOver = lyrics.background(i);
+            if (sungOver != null) {
+                text.append(sungOver.text());
+            }
+        }
         Queue<Work> later = new ArrayDeque<>(waiting);
         waiting.clear();
         add(text.toString(), font);

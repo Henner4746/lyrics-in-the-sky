@@ -1,6 +1,7 @@
 package de.henner.lyricsinthesky.render;
 
 import de.henner.lyricsinthesky.LyricsController;
+import de.henner.lyricsinthesky.SkyLyricsConfig;
 import de.henner.lyricsinthesky.lyrics.Lyrics;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -48,10 +49,13 @@ final class FloatingWords {
     private static final float KICK_TILT_DEG = 2.5f;
     private static final float KICK_LIFT_BLOCKS = 0.05f;
 
-    private record Row(FormattedCharSequence text, float width, float scale) {}
+    /** @param alpha how opaque compared with the word: 1, or less for a line under a lyric line ({@link SubLines}) */
+    private record Row(FormattedCharSequence text, float width, float scale, float alpha) {}
 
     private static final class Floater {
         final List<Row> rows;
+        /** The colors of the word's singer in a duet, else those of the song. */
+        Palette palette;
         final double x;
         final double y;
         final double z;
@@ -126,7 +130,7 @@ final class FloatingWords {
      * @param cameraPitch degrees the camera looks up (positive) or down
      */
     void update(LyricsController.Timeline timeline, String subtitle, double camX, double camY, double camZ,
-            float cameraYaw, float cameraPitch, long nowNanos, Font font) {
+            float cameraYaw, float cameraPitch, long nowNanos, Font font, SkyLyricsConfig config) {
         if (leaving) {
             return;
         }
@@ -157,6 +161,8 @@ final class FloatingWords {
             Lyrics.Line line = lyrics.lines().get(index);
             String[] words = line.words();
             long[] times = lyrics.wordTimes(index, timeline.durationMs());
+            Palette colors = SubLines.voiced(palette, lyrics, index);
+            List<SubLines.Sub> subs = SubLines.under(lyrics, index, config);
             for (int w = 0; w < words.length && w < times.length; w++) {
                 long due = times[w];
                 if (due > song + PREROLL_MS) {
@@ -167,12 +173,36 @@ final class FloatingWords {
                     continue;
                 }
                 float scale = VideoLayout.letters(words[w]) >= 6 ? 1.18f : VideoLayout.letters(words[w]) <= 2 ? 0.82f : 1f;
-                Row word = row(words[w], font, scale);
-                // Words that blocks can hide look for a spot with nothing in the way, so none appears inside a wall.
-                VideoLayout.Spot spot = VideoLayout.nextSpot(random, seenWords(camX, camY, camZ, cameraYaw, nowNanos),
-                        cameraPitch, word.width() * scale * BLOCKS_PER_PIXEL, font.lineHeight * scale * BLOCKS_PER_PIXEL,
-                        candidate -> occluded && behindBlock(camX, camY, camZ, cameraYaw, candidate));
-                spawn(List.of(word), spot, camX, camY, camZ, cameraYaw, nowNanos, HOLD_MS, font.lineHeight);
+                List<Row> rows = new ArrayList<>();
+                rows.add(row(words[w], font, scale));
+                if (w == 0) {
+                    // A line shown as a whole under the lyric line hangs under its first word.
+                    for (SubLines.Sub sub : subs) {
+                        if (sub.wordTimes() == null) {
+                            rows.add(row(sub.text(), font, scale * sub.scale() * 0.55f, sub.alpha()));
+                        }
+                    }
+                }
+                spawnWord(rows, colors, camX, camY, camZ, cameraYaw, cameraPitch, nowNanos, font);
+            }
+            // Background vocals float in word by word too, smaller and fainter.
+            for (int s = 0; s < subs.size(); s++) {
+                SubLines.Sub sub = subs.get(s);
+                if (sub.wordTimes() == null) {
+                    continue;
+                }
+                String[] sung = sub.words();
+                for (int w = 0; w < sung.length; w++) {
+                    long due = sub.timeOf(w, line.startMs());
+                    if (due > song + PREROLL_MS) {
+                        break;
+                    }
+                    if (!spawned.add(index + "/" + s + "/" + w) || song - due > LATE_LIMIT_MS) {
+                        continue;
+                    }
+                    spawnWord(List.of(row(sung[w], font, sub.scale() * 0.85f, sub.alpha())), colors, camX, camY, camZ,
+                            cameraYaw, cameraPitch, nowNanos, font);
+                }
             }
         }
         // Never too many at once: the oldest word makes room.
@@ -224,8 +254,29 @@ final class FloatingWords {
     }
 
     private Row row(String text, Font font, float scale) {
+        return row(text, font, scale, 1f);
+    }
+
+    private Row row(String text, Font font, float scale, float alpha) {
         Component component = Component.literal(text).withStyle(style);
-        return new Row(component.getVisualOrderText(), font.width(component), scale);
+        return new Row(component.getVisualOrderText(), font.width(component), scale, alpha);
+    }
+
+    /** A sung word (with what hangs under it) at a free spot around where the camera looks, in its singer's colors. */
+    private void spawnWord(List<Row> rows, Palette colors, double camX, double camY, double camZ, float cameraYaw,
+            float cameraPitch, long nowNanos, Font font) {
+        float width = 0f;
+        float height = 0f;
+        for (Row row : rows) {
+            width = Math.max(width, row.width() * row.scale());
+            height += font.lineHeight * row.scale();
+        }
+        // Words that blocks can hide look for a spot with nothing in the way, so none appears inside a wall.
+        VideoLayout.Spot spot = VideoLayout.nextSpot(random, seenWords(camX, camY, camZ, cameraYaw, nowNanos),
+                cameraPitch, width * BLOCKS_PER_PIXEL, height * BLOCKS_PER_PIXEL,
+                candidate -> occluded && behindBlock(camX, camY, camZ, cameraYaw, candidate));
+        spawn(rows, spot, camX, camY, camZ, cameraYaw, nowNanos, HOLD_MS, font.lineHeight);
+        floaters.get(floaters.size() - 1).palette = colors;
     }
 
     private void spawn(List<Row> rows, VideoLayout.Spot spot, double camX, double camY, double camZ, float cameraYaw,
@@ -237,8 +288,10 @@ final class FloatingWords {
         double z = camZ + Math.cos(radians) * spot.distance();
         double y = camY + spot.height();
         float elevation = (float) Math.toDegrees(Math.atan2(spot.height(), spot.distance()));
-        floaters.add(new Floater(rows, x, y, z, yaw, elevation, spot.twist(), spot.roll(), spot.yawOffset(), nowNanos,
-                holdMs, lineHeight));
+        Floater floater = new Floater(rows, x, y, z, yaw, elevation, spot.twist(), spot.roll(), spot.yawOffset(), nowNanos,
+                holdMs, lineHeight);
+        floater.palette = palette;
+        floaters.add(floater);
     }
 
     /** Lets every word fade out, e.g. when the song changes; nothing new appears after this. */
@@ -311,8 +364,8 @@ final class FloatingWords {
                 glyphs.clear();
                 GlyphEffects.collect(frame.font(), row.text(), glyphs);
                 for (TextRenderable glyph : glyphs) {
-                    GlyphEffects.emitPlain(glyph, rowPose, palette.text, palette.textBottom, alpha, shadow, blur, true,
-                            occluded, out);
+                    GlyphEffects.emitPlain(glyph, rowPose, floater.palette.text, floater.palette.textBottom,
+                            alpha * row.alpha(), shadow, blur, true, occluded, out);
                 }
             }
         }

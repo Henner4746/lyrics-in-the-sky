@@ -111,7 +111,8 @@ public final class Spelling {
             }
             lrc.append('\n');
         }
-        return changed ? Lyrics.parseLrc(lrc.toString()) : timed;
+        // Who sings which line and the background vocals stay as they were.
+        return changed ? Lyrics.parseLrc(lrc + Voices.linesOf(timed.lrc())) : timed;
     }
 
     /** Whether the service wrote none of the letters beyond a-z that LRCLIB's text of the song has. */

@@ -390,7 +390,8 @@ public final class SkyLyricsRenderer {
                                 ? placements.nextAround(anchorYaw, viewElevation)
                                 : placements.next(anchorYaw + config.sideOffsetDeg, config.elevationDeg);
                         SkyLine created = SkyLine.lyric(key, line.text(), lyrics.wordTimes(index,
-                                timeline.durationMs()), placement, look, palette, nextSeed(), minecraft.font, regular, bold);
+                                timeline.durationMs()), SubLines.under(lyrics, index, config), placement, look,
+                                SubLines.voiced(palette, lyrics, index), nextSeed(), minecraft.font, regular, bold);
                         if (!around) {
                             created.place(clearPlacement(minecraft, config, placement, created.widthPx(),
                                     () -> placements.next(anchorYaw + config.sideOffsetDeg, config.elevationDeg)),
@@ -448,7 +449,7 @@ public final class SkyLyricsRenderer {
                     boldStyle(config.font, false), config.showTitleCard, BLOCKS_PER_PIXEL_AT_100,
                     leavingFlows.isEmpty() ? 0 : FLOW_HANDOVER_MS);
         }
-        flow.update(timeline, subtitle(timeline), minecraft.font);
+        flow.update(timeline, subtitle(timeline), minecraft.font, config);
         flow.aim(flowYaw.value(), flowElevation.value());
         boolean settled = timeline.state() != LyricsController.LookupState.SEARCHING
                 && timeline.state() != LyricsController.LookupState.IDLE;
@@ -492,8 +493,9 @@ public final class SkyLyricsRenderer {
             Placements.Placement placement = natural
                     ? placements.nextHorizon(anchorYaw + config.sideOffsetDeg, Math.max(3f, config.elevationDeg - NATURAL_HEIGHT_DROP))
                     : placements.nextLow(anchorYaw + config.sideOffsetDeg, config.elevationDeg);
-            ArcLine created = ArcLine.create(key, line.text(), lyrics.wordTimes(index, timeline.durationMs()), placement,
-                    SkyLine.SKY, Palette.pick(config, trackKey, false), nextSeed(), minecraft.font,
+            ArcLine created = ArcLine.create(key, line.text(), lyrics.wordTimes(index, timeline.durationMs()),
+                    SubLines.under(lyrics, index, config), placement, SkyLine.SKY,
+                    SubLines.voiced(Palette.pick(config, trackKey, false), lyrics, index), nextSeed(), minecraft.font,
                     boldStyle(config.font, false), natural ? ArcLine.LOW_HORIZON_MARGIN_DEG : ArcLine.HORIZON_MARGIN_DEG);
             float base = natural ? Math.max(3f, config.elevationDeg - NATURAL_HEIGHT_DROP) : config.elevationDeg;
             created.place(clearPlacement(minecraft, config, placement, created.widthPx(), () -> natural
@@ -561,7 +563,8 @@ public final class SkyLyricsRenderer {
             floating = new FloatingWords(key, Palette.pick(config, timeline.trackKey(), true),
                     boldStyle(config.font, true), config.showTitleCard, natural);
         }
-        floating.update(timeline, subtitle(timeline), camX, camY, camZ, cameraYaw, cameraPitch, now, minecraft.font);
+        floating.update(timeline, subtitle(timeline), camX, camY, camZ, cameraYaw, cameraPitch, now, minecraft.font,
+                config);
     }
 
     private void leaveFloating(long now) {

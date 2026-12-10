@@ -30,6 +30,7 @@ public final class BetterLyricsClient implements WordTimeSource {
     private static final String BASE = "https://api.betterlyrics.org/getLyrics?";
     private static final String TTML = "http://www.w3.org/ns/ttml";
     private static final String TTML_METADATA = "http://www.w3.org/ns/ttml#metadata";
+    private static final String XML = "http://www.w3.org/XML/1998/namespace";
 
     private final WebText web;
 
@@ -76,11 +77,13 @@ public final class BetterLyricsClient implements WordTimeSource {
 
     /**
      * Lines of TTML lyrics with a time per word. Spans written together without a space are syllables of one word,
-     * which starts with the first of them; background vocals ({@code ttm:role="x-bg"}) are left out, they are sung over
-     * the main line.
+     * which starts with the first of them. Background vocals ({@code ttm:role="x-bg"}) are sung over the main line, so
+     * they are no part of it; they are kept apart in the {@link Voices}, as is who sings each line ({@code ttm:agent})
+     * when two or more singers take turns.
      */
     static TimedWords fromTtml(String source, String ttml) {
         List<TimedWords.Line> lines = new ArrayList<>();
+        Voices.Collector voices = new Voices.Collector();
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
@@ -88,17 +91,57 @@ public final class BetterLyricsClient implements WordTimeSource {
             factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
             DocumentBuilder builder = factory.newDocumentBuilder();
             Document document = builder.parse(new InputSource(new StringReader(ttml)));
+            Map<String, Integer> singers = singers(document);
             NodeList paragraphs = document.getElementsByTagNameNS(TTML, "p");
             for (int i = 0; i < paragraphs.getLength(); i++) {
-                List<TimedWords.Word> words = words((Element) paragraphs.item(i));
+                Element paragraph = (Element) paragraphs.item(i);
+                List<TimedWords.Word> words = words(paragraph);
                 if (!words.isEmpty()) {
                     lines.add(new TimedWords.Line(words.get(0).startMs(), words));
+                    voices.line(words.get(0).startMs(), singers.getOrDefault(paragraph.getAttributeNS(TTML_METADATA,
+                            "agent"), 0));
+                }
+                for (Node child = paragraph.getFirstChild(); child != null; child = child.getNextSibling()) {
+                    if (child instanceof Element span && "span".equals(span.getLocalName())
+                            && "x-bg".equals(span.getAttributeNS(TTML_METADATA, "role"))) {
+                        List<TimedWords.Word> sung = words(span);
+                        if (!sung.isEmpty()) {
+                            voices.background(new TimedWords.Line(sung.get(0).startMs(), sung));
+                        }
+                    }
                 }
             }
         } catch (Exception e) {
             return new TimedWords(source, List.of());
         }
-        return new TimedWords(source, lines);
+        return new TimedWords(source, lines, false, voices.build());
+    }
+
+    /**
+     * The singers the TTML names in its head ({@code <ttm:agent type="person" xml:id="v1"/>}), numbered 1, 2, … in that
+     * order; a group of them ({@code type="group"}, lines sung together) counts as 0. Agents only named on lines are
+     * numbered after those of the head, in the order they first sing.
+     */
+    static Map<String, Integer> singers(Document document) {
+        Map<String, Integer> singers = new LinkedHashMap<>();
+        NodeList agents = document.getElementsByTagNameNS(TTML_METADATA, "agent");
+        int next = 1;
+        for (int i = 0; i < agents.getLength(); i++) {
+            Element agent = (Element) agents.item(i);
+            String id = agent.getAttributeNS(XML, "id");
+            if (id.isEmpty() || singers.containsKey(id)) {
+                continue;
+            }
+            singers.put(id, "group".equals(agent.getAttribute("type")) ? 0 : next++);
+        }
+        NodeList paragraphs = document.getElementsByTagNameNS(TTML, "p");
+        for (int i = 0; i < paragraphs.getLength(); i++) {
+            String agent = ((Element) paragraphs.item(i)).getAttributeNS(TTML_METADATA, "agent");
+            if (!agent.isEmpty() && !singers.containsKey(agent)) {
+                singers.put(agent, next++);
+            }
+        }
+        return singers;
     }
 
     private static List<TimedWords.Word> words(Element paragraph) {

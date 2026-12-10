@@ -72,6 +72,10 @@ Wörter, die rund um dich schweben, oder auf dem Bildschirm in elf Looks.
 - **Farben:** Text mit Farbverlauf in 12 Paletten (Altrosa, Lavendel, *Glas*, *Neon*, *Regenbogen* mit neuem Farbton
   für jede Zeile, …), je Song anders oder in deinen **eigenen vier Farben** (oben, unten, gesungenes Wort, Leuchten)
   aus dem Farbwähler; Leuchten bei Nacht, Schatten bei Tag und eine **Kontur** in jeder Farbe und Breite.
+- **Duette in Farbe:** Wo die Songtexte ihre Sänger nennen (die AMLL-Sammlung und Apple Musics TTML über Better Lyrics
+  tun das), bekommt jede Stimme eine eigene Farbe, aus deiner Palette gemacht, indem sie um den Farbkreis gedreht wird;
+  gemeinsam gesungene Zeilen behalten deine Farben. Hintergrundgesang über einer Zeile steht kleiner und blasser darunter,
+  Wort für Wort. Das gilt in jeder Anzeige; Songtexte ohne Sänger sehen aus wie bisher.
 - **Now-Playing-Leiste** mit aktueller Zeile und markiertem Wort, als Pille, Karaoke, schlicht oder nur mit dem
   Titel; frei verschiebbar, in deiner Größe und Rundung, mit eigener Akzentfarbe, Fortschrittslinie, Künstler und
   Equalizer.
@@ -325,7 +329,8 @@ eines Dienstes; sie füllen nur Lücken, in dieser Reihenfolge:
 1. **Wortzeiten aus der [AMLL TTML Database](https://github.com/amll-dev/amll-ttml-db)**, einer Gemeinschafts-Sammlung
    auf GitHub, vor allem chinesische und japanische Songs. Ihr Verzeichnis wird höchstens einmal am Tag geholt und auf
    deinem PC durchsucht; nur für einen Song, der unter gleichem Titel und Künstler darin steht, wird seine eine Datei
-   geholt. Ihre Wortzeiten werden wie die jedes Wortzeit-Dienstes gegen die Zeilen von LRCLIB geprüft.
+   geholt. Ihre Wortzeiten werden wie die jedes Wortzeit-Dienstes gegen die Zeilen von LRCLIB geprüft. Wer welche Zeile
+   singt und der Hintergrundgesang kommen mit und färben Duette (siehe *Duette in Farbe* oben).
 2. **Zeilen mit Zeiten von QQ Music, dann NetEase Cloud Music**, nur wenn LRCLIB keine Songtexte mit Zeiten hat, kein
    Dienst Wortzeiten hat und kein anderer Spieler den Song gelernt hat. Sie bekommen Künstler und Titel und werden nur
    für denselben Titel, einen gemeinsamen Künstler und eine Länge bis drei Sekunden daneben genommen; Credits, eine

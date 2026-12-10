@@ -106,12 +106,21 @@ final class SkyLine {
         final int row;
         final long appearMs;
         final float phase;
+        /** How opaque compared with the line: 1, or less for a line under it ({@link SubLines}). */
+        final float alpha;
+        /** Part of a line under the lyric line: no accent, no stagger. */
+        final boolean sub;
         float x;
         float y;
         float rotation;
         boolean revealed;
 
         Word(FormattedCharSequence text, float width, float scale, boolean emphasized, int row, long appearMs, float phase) {
+            this(text, width, scale, emphasized, row, appearMs, phase, 1f, false);
+        }
+
+        Word(FormattedCharSequence text, float width, float scale, boolean emphasized, int row, long appearMs, float phase,
+                float alpha, boolean sub) {
             this.text = text;
             this.width = width;
             this.scale = scale;
@@ -119,6 +128,8 @@ final class SkyLine {
             this.row = row;
             this.appearMs = appearMs;
             this.phase = phase;
+            this.alpha = alpha;
+            this.sub = sub;
         }
     }
 
@@ -189,6 +200,12 @@ final class SkyLine {
 
     static SkyLine lyric(String key, String text, long[] wordTimes, Placements.Placement placement, Look look,
             Palette palette, long seed, Font font, Style regular, Style bold) {
+        return lyric(key, text, wordTimes, List.of(), placement, look, palette, seed, font, regular, bold);
+    }
+
+    /** @param subs smaller, fainter lines under it ({@link SubLines}), each on rows of its own */
+    static SkyLine lyric(String key, String text, long[] wordTimes, List<SubLines.Sub> subs,
+            Placements.Placement placement, Look look, Palette palette, long seed, Font font, Style regular, Style bold) {
         String[] parts = text.trim().split("\\s+");
         int[] emphasized = chooseEmphasis(parts, seed);
         List<Word> words = new ArrayList<>(parts.length);
@@ -208,6 +225,25 @@ final class SkyLine {
             long appear = i < wordTimes.length ? wordTimes[i] : wordTimes.length > 0 ? wordTimes[wordTimes.length - 1] : 0;
             words.add(new Word(component.getVisualOrderText(), wordWidth, scale, emphasis, row, appear,
                     Easing.hash(seed, 300 + i) * 6.28f));
+        }
+        long lineStart = wordTimes.length > 0 ? wordTimes[0] : 0;
+        int index = parts.length;
+        for (SubLines.Sub sub : subs) {
+            row++;
+            rowWidth = 0f;
+            String[] subWords = sub.words();
+            for (int i = 0; i < subWords.length; i++) {
+                Component component = Component.literal(subWords[i]).withStyle(regular);
+                float wordWidth = font.width(component);
+                float advance = wordWidth * sub.scale() + wordGap();
+                if (rowWidth > 0 && rowWidth + advance > MAX_ROW_PX) {
+                    row++;
+                    rowWidth = 0f;
+                }
+                rowWidth += advance;
+                words.add(new Word(component.getVisualOrderText(), wordWidth, sub.scale(), false, row,
+                        sub.timeOf(i, lineStart), Easing.hash(seed, 300 + index++) * 6.28f, sub.alpha(), true));
+            }
         }
         return new SkyLine(key, placement, look, palette, seed, false, words, true);
     }
@@ -266,8 +302,11 @@ final class SkyLine {
     }
 
     /** Places words on slightly tilted, curved rows; returns the total width in font pixels. */
-    private static float layout(List<Word> words, long seed, boolean staggerRows) {
+    private static float layout(List<Word> words, long seed, boolean stagger) {
         int rows = words.isEmpty() ? 0 : words.get(words.size() - 1).row + 1;
+        // Only the lyric line's own rows sit staggered; the lines under it stay centred below.
+        int mainRows = (int) words.stream().filter(word -> !word.sub).mapToInt(word -> word.row).distinct().count();
+        boolean staggerRows = stagger && mainRows > 1;
         float[] rowWidths = new float[rows];
         for (Word word : words) {
             rowWidths[word.row] += word.width * word.scale + wordGap();
@@ -282,7 +321,7 @@ final class SkyLine {
         float[] cursor = new float[rows];
         for (int r = 0; r < rows; r++) {
             // Two-row lines sit staggered like hand lettering: first row left, second row right.
-            float shift = staggerRows && rows > 1 ? (r % 2 == 0 ? -1f : 1f) * Math.min(18f, widest * 0.12f) : 0f;
+            float shift = staggerRows && r < mainRows ? (r % 2 == 0 ? -1f : 1f) * Math.min(18f, widest * 0.12f) : 0f;
             cursor[r] = -rowWidths[r] / 2f + shift;
         }
         for (Word word : words) {
@@ -292,7 +331,7 @@ final class SkyLine {
             float half = Math.max(1f, rowWidths[r] / 2f);
             float scaledWidth = word.width * word.scale;
             float centerX = cursor[r] + scaledWidth / 2f;
-            float rowCenter = staggerRows && rows > 1 ? (r % 2 == 0 ? -1f : 1f) * Math.min(18f, widest * 0.12f) : 0f;
+            float rowCenter = staggerRows && r < mainRows ? (r % 2 == 0 ? -1f : 1f) * Math.min(18f, widest * 0.12f) : 0f;
             float along = (centerX - rowCenter) / half;
             float rowY = (r - (rows - 1) / 2f) * ROW_GAP_PX;
             word.x = centerX;
@@ -403,7 +442,7 @@ final class SkyLine {
                 }
             }
 
-            float accentMix = wallClock ? 0.55f : 1f - Easing.smoothstep(200f, 1700f, wordT);
+            float accentMix = word.sub ? 0f : wallClock ? 0.55f : 1f - Easing.smoothstep(200f, 1700f, wordT);
             int color = ARGB.srgbLerp(accentMix * 0.9f, palette.text,
                     palette.accent(words.size() > 1 ? wi / (float) (words.size() - 1) : 0f));
             float pulse = 1f + (word.emphasized ? 0.14f : 0.07f) * (float) Math.sin(Math.PI * Easing.clamp01(wordT / 420f));
@@ -422,7 +461,7 @@ final class SkyLine {
                 }
                 entryAnim(Easing.clamp01(glyphT / ENTRY_MS), glyphIndex);
                 exitAnim(exitU, glyphIndex);
-                float alpha = frame.opacity() * entryAnim.alpha * exitAnim.alpha;
+                float alpha = frame.opacity() * entryAnim.alpha * exitAnim.alpha * word.alpha;
                 if (alpha < 0.015f) {
                     continue;
                 }

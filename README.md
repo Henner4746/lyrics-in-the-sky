@@ -71,6 +71,10 @@ or on the screen in eleven looks.
 - **Colors:** gradient text in 12 palettes (rose, lavender, *Glas*, *Neon*, *Regenbogen* with a new hue for every
   line, …), a different one per song, or your **own four colors** (top, bottom, the sung word, the glow) from a color
   picker; glow at night, shadow by day and an optional **outline** in any color and width.
+- **Duets in color:** where the lyrics name their singers (the AMLL database and Apple Music's TTML through Better
+  Lyrics do), each singer gets a color of their own, made from your palette by turning it round the color wheel; lines
+  sung together keep your colors. Background vocals sung over a line show under it, smaller and fainter, word by word.
+  This works in every display; lyrics without singers look as before.
 - **Now-playing bar** with the current line and the sung word highlighted, as a pill, karaoke box, plain words or
   only the title; drag it anywhere, with your size, roundness, accent color, progress line, artist and equalizer.
 - **Liquid Glass** (default): the bar and the settings as frosted glass, the world behind the settings softly
@@ -319,7 +323,8 @@ service; they only fill gaps, in this order:
 1. **Word times from the [AMLL TTML Database](https://github.com/amll-dev/amll-ttml-db)**, a community collection on
    GitHub, mostly Chinese and Japanese songs. Its index is fetched at most once a day and searched on your PC; only for
    a song that is in it, under the same title and artist, its one file is fetched. Its word times are checked against
-   LRCLIB's lines like any word time service's.
+   LRCLIB's lines like any word time service's. Who sings which line and the background vocals come along and color
+   duets (see *Duets in color* above).
 2. **Lines with times from QQ Music, then NetEase Cloud Music**, only when LRCLIB has no lyrics with times, no service
    has word times and no other player learned the song. They get artist and title and are taken only for the same
    title, one shared artist and a length within three seconds; credits, a line naming the song, placeholders such as

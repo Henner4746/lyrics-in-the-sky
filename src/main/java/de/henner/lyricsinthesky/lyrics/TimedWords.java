@@ -13,15 +13,20 @@ import java.util.regex.Pattern;
  * @param source   where the words come from, e.g. "Apple" or "NetEase"
  * @param otherCut timed for a shorter or longer cut of the song than the one playing (a radio edit, an earlier fade),
  *                 so only taken where it lines up with LRCLIB from start to end of what it covers
+ * @param voices   who sings which line and the background vocals, where the source tells ({@link Voices#NONE} if not)
  */
-public record TimedWords(String source, List<Line> lines, boolean otherCut) {
+public record TimedWords(String source, List<Line> lines, boolean otherCut, Voices voices) {
     /** Credit lines some services put before the lyrics, e.g. "作词 : …" or "Composed by: …". */
     private static final Pattern CREDIT = Pattern.compile(
             "^\\s*(作词|作曲|编曲|制作|监制|混音|录音|母带|和声|吉他|贝斯|鼓|词|曲|lyrics|lyricist|composer|composed|written|"
                     + "producer|produced|arranger|arranged|mixed|mastered)( by)?\\s*[:：]", Pattern.CASE_INSENSITIVE);
 
     public TimedWords(String source, List<Line> lines) {
-        this(source, lines, false);
+        this(source, lines, false, Voices.NONE);
+    }
+
+    public TimedWords(String source, List<Line> lines, boolean otherCut) {
+        this(source, lines, otherCut, Voices.NONE);
     }
 
     /**
@@ -50,7 +55,7 @@ public record TimedWords(String source, List<Line> lines, boolean otherCut) {
 
     /** The same words, marked as timed for another cut of the song. */
     TimedWords asOtherCut() {
-        return new TimedWords(source, lines, true);
+        return new TimedWords(source, lines, true, voices);
     }
 
     /** A sung word and when it starts, in ms of the song as the service timed it. */
@@ -80,7 +85,7 @@ public record TimedWords(String source, List<Line> lines, boolean otherCut) {
                 }
             }
         }
-        return kept.size() == lines.size() ? this : new TimedWords(source, kept, otherCut);
+        return kept.size() == lines.size() ? this : new TimedWords(source, kept, otherCut, voices);
     }
 
     /**
