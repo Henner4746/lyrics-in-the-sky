@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0 – not released yet
+## 1.5.0 – 2026-12-11
 
 - **Deezer now keeps its lyrics for subscribers.** Since late 2026 it answers every song asked without an account with
   "Lyrics content is not available with your offer" (tried from Germany and the US). The mod took that for a failure,
